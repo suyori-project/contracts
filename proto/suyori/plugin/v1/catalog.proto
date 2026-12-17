@@ -1,0 +1,75 @@
+syntax = "proto3";
+
+package suyori.plugin.v1;
+
+import "suyori/common/v1/types.proto";
+
+message CatalogDescriptor {
+  string catalog_id = 1;
+  string title = 2;
+  suyori.common.v1.MediaDomain domain = 3;
+  repeated string filter_keys = 4;
+  uint32 recommended_ttl_seconds = 5;
+}
+
+message CatalogEntry {
+  suyori.common.v1.ExternalId external_id = 1;
+  optional float score_hint = 2;
+  string reason = 3;
+}
+
+message ListCatalogDefinitionsRequest {}
+
+message ListCatalogDefinitionsResponse {
+  repeated CatalogDescriptor catalogs = 1;
+}
+
+message FetchCatalogRequest {
+  string catalog_id = 1;
+  map<string, string> filters = 2;
+  suyori.common.v1.PageRequest page = 3;
+}
+
+message FetchCatalogResponse {
+  repeated CatalogEntry entries = 1;
+  suyori.common.v1.PageResponse page = 2;
+}
+
+service CatalogPluginService {
+  rpc ListCatalogDefinitions(ListCatalogDefinitionsRequest) returns (ListCatalogDefinitionsResponse);
+  rpc FetchCatalog(FetchCatalogRequest) returns (FetchCatalogResponse);
+}
+
+message RecommendationCapabilities {
+  repeated suyori.common.v1.MediaDomain supported_domains = 1;
+  bool supports_seed_media = 2;
+  bool supports_profile_history = 3;
+}
+
+message RecommendationSeed {
+  suyori.common.v1.ExternalId external_id = 1;
+  optional uint32 score_normalized = 2;
+  suyori.common.v1.WatchStatus status = 3;
+}
+
+message GetRecommendationCapabilitiesRequest {}
+
+message GetRecommendationCapabilitiesResponse {
+  RecommendationCapabilities capabilities = 1;
+}
+
+message GetRecommendationsRequest {
+  suyori.common.v1.MediaDomain domain = 1;
+  repeated RecommendationSeed seeds = 2;
+  suyori.common.v1.PageRequest page = 3;
+}
+
+message GetRecommendationsResponse {
+  repeated CatalogEntry recommendations = 1;
+  suyori.common.v1.PageResponse page = 2;
+}
+
+service RecommendationPluginService {
+  rpc GetRecommendationCapabilities(GetRecommendationCapabilitiesRequest) returns (GetRecommendationCapabilitiesResponse);
+  rpc GetRecommendations(GetRecommendationsRequest) returns (GetRecommendationsResponse);
+}

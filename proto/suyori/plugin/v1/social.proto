@@ -1,0 +1,117 @@
+syntax = "proto3";
+
+package suyori.plugin.v1;
+
+import "google/protobuf/timestamp.proto";
+import "suyori/common/v1/types.proto";
+
+// Notifications plugin contract.
+message NotificationCapabilities {
+  repeated string supported_event_types = 1;
+  bool supports_markdown = 2;
+  bool supports_images = 3;
+}
+
+message GetNotificationCapabilitiesRequest {}
+
+message GetNotificationCapabilitiesResponse {
+  NotificationCapabilities capabilities = 1;
+}
+
+message SendNotificationRequest {
+  string event_id = 1;
+  string event_type = 2;
+  string title = 3;
+  string body = 4;
+  string image_url = 5;
+  string target_channel = 6;
+  map<string, string> metadata = 7;
+}
+
+message SendNotificationResponse {
+  bool delivered = 1;
+  string provider_message_id = 2;
+}
+
+service NotificationsPluginService {
+  rpc GetNotificationCapabilities(GetNotificationCapabilitiesRequest) returns (GetNotificationCapabilitiesResponse);
+  rpc SendNotification(SendNotificationRequest) returns (SendNotificationResponse);
+}
+
+// Presence and activity sharing plugin contract.
+message PresenceCapabilities {
+  bool supports_playback_progress = 1;
+  bool supports_party_state = 2;
+}
+
+message GetPresenceCapabilitiesRequest {}
+
+message GetPresenceCapabilitiesResponse {
+  PresenceCapabilities capabilities = 1;
+}
+
+message UpdatePresenceRequest {
+  string profile_id = 1;
+  suyori.common.v1.CanonicalRef media = 2;
+  optional suyori.common.v1.EpisodeRef episode = 3;
+  string title = 4;
+  string subtitle = 5;
+  bool paused = 6;
+  double position_seconds = 7;
+  double duration_seconds = 8;
+  string watch_together_room_id = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+message UpdatePresenceResponse {}
+
+message ClearPresenceRequest {
+  string profile_id = 1;
+}
+
+message ClearPresenceResponse {}
+
+service PresencePluginService {
+  rpc GetPresenceCapabilities(GetPresenceCapabilitiesRequest) returns (GetPresenceCapabilitiesResponse);
+  rpc UpdatePresence(UpdatePresenceRequest) returns (UpdatePresenceResponse);
+  rpc ClearPresence(ClearPresenceRequest) returns (ClearPresenceResponse);
+}
+
+// Optional third-party format import/export adapter over core's canonical bundle.
+message ImportExportCapabilities {
+  repeated string import_formats = 1;
+  repeated string export_formats = 2;
+}
+
+message GetImportExportCapabilitiesRequest {}
+
+message GetImportExportCapabilitiesResponse {
+  ImportExportCapabilities capabilities = 1;
+}
+
+message ParseImportPayloadRequest {
+  string format = 1;
+  bytes payload = 2;
+}
+
+message ParseImportPayloadResponse {
+  bytes canonical_ndjson = 1;
+  repeated string warnings = 2;
+}
+
+message RenderExportPayloadRequest {
+  string format = 1;
+  bytes canonical_ndjson = 2;
+}
+
+message RenderExportPayloadResponse {
+  string content_type = 1;
+  string suggested_filename = 2;
+  bytes payload = 3;
+}
+
+service ImportExportPluginService {
+  rpc GetImportExportCapabilities(GetImportExportCapabilitiesRequest) returns (GetImportExportCapabilitiesResponse);
+  rpc ParseImportPayload(ParseImportPayloadRequest) returns (ParseImportPayloadResponse);
+  rpc RenderExportPayload(RenderExportPayloadRequest) returns (RenderExportPayloadResponse);
+}

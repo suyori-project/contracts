@@ -1,0 +1,469 @@
+syntax = "proto3";
+
+package suyori.api.v1;
+
+import "google/protobuf/timestamp.proto";
+import "suyori/common/v1/types.proto";
+import "suyori/plugin/v1/metadata.proto";
+import "suyori/plugin/v1/playback.proto";
+import "suyori/plugin/v1/source.proto";
+
+// ---------------------------------------------------------------------------
+// AuthService
+// ---------------------------------------------------------------------------
+message AuthProviderInfo {
+  string plugin_id = 1;
+  string display_name = 2;
+  bool supports_oidc_pkce = 3;
+  bool supports_device_flow = 4;
+}
+
+message ListAuthProvidersRequest {}
+
+message ListAuthProvidersResponse {
+  repeated AuthProviderInfo providers = 1;
+}
+
+message BeginLoginRequest {
+  string plugin_id = 1;
+  string redirect_uri = 2;
+  string code_challenge = 3;
+}
+
+message BeginLoginResponse {
+  string authorization_url = 1;
+  string state = 2;
+}
+
+message FinishLoginRequest {
+  string plugin_id = 1;
+  string code = 2;
+  string state = 3;
+  string redirect_uri = 4;
+  string code_verifier = 5;
+}
+
+message SessionTokens {
+  string access_token = 1;
+  string refresh_token = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message FinishLoginResponse {
+  SessionTokens tokens = 1;
+  UserAccount user = 2;
+}
+
+message BeginDeviceLoginRequest {
+  string plugin_id = 1;
+}
+
+message BeginDeviceLoginResponse {
+  string device_code = 1;
+  string user_code = 2;
+  string verification_uri = 3;
+  string verification_uri_complete = 4;
+  uint32 expires_in_seconds = 5;
+  uint32 poll_interval_seconds = 6;
+}
+
+message PollDeviceLoginRequest {
+  string plugin_id = 1;
+  string device_code = 2;
+}
+
+message PollDeviceLoginResponse {
+  bool pending = 1;
+  optional SessionTokens tokens = 2;
+  optional UserAccount user = 3;
+}
+
+service AuthService {
+  rpc ListAuthProviders(ListAuthProvidersRequest) returns (ListAuthProvidersResponse);
+  rpc BeginLogin(BeginLoginRequest) returns (BeginLoginResponse);
+  rpc FinishLogin(FinishLoginRequest) returns (FinishLoginResponse);
+  rpc BeginDeviceLogin(BeginDeviceLoginRequest) returns (BeginDeviceLoginResponse);
+  rpc PollDeviceLogin(PollDeviceLoginRequest) returns (PollDeviceLoginResponse);
+}
+
+// ---------------------------------------------------------------------------
+// ProfileService (1 User -> 1-to-N Profiles; tracker OAuth & playback prefs)
+// ---------------------------------------------------------------------------
+message UserAccount {
+  string user_id = 1;
+  string username = 2;
+  string display_name = 3;
+  repeated string roles = 4;
+  bool can_manage_multiple_profiles = 5;
+}
+
+message PlaybackPreferences {
+  repeated string preferred_audio_languages = 1;
+  repeated string preferred_subtitle_languages = 2;
+  bool auto_skip_intro = 3;
+  bool auto_skip_outro = 4;
+  bool prefer_original_audio = 5;
+}
+
+message TrackerLinkSummary {
+  string plugin_id = 1;
+  string account_handle = 2;
+  suyori.common.v1.SyncRole sync_role = 3;
+  repeated suyori.common.v1.MediaDomain domains = 4;
+  bool declaratively_managed = 5;
+  optional google.protobuf.Timestamp last_synced_at = 6;
+}
+
+message Profile {
+  string profile_id = 1;
+  string user_id = 2;
+  string name = 3;
+  bool is_default = 4;
+  PlaybackPreferences playback_preferences = 5;
+  repeated TrackerLinkSummary tracker_links = 6;
+}
+
+message ListProfilesRequest {}
+
+message ListProfilesResponse {
+  repeated Profile profiles = 1;
+}
+
+message CreateProfileRequest {
+  string name = 1;
+}
+
+message CreateProfileResponse {
+  Profile profile = 1;
+}
+
+message UpdatePlaybackPreferencesRequest {
+  string profile_id = 1;
+  PlaybackPreferences preferences = 2;
+}
+
+message UpdatePlaybackPreferencesResponse {
+  Profile profile = 1;
+}
+
+message StartProfileTrackerOAuthRequest {
+  string profile_id = 1;
+  string plugin_id = 2;
+  string redirect_uri = 3;
+}
+
+message StartProfileTrackerOAuthResponse {
+  string authorization_url = 1;
+  string state = 2;
+}
+
+message CompleteProfileTrackerOAuthRequest {
+  string profile_id = 1;
+  string plugin_id = 2;
+  string code = 3;
+  string state = 4;
+  string redirect_uri = 5;
+}
+
+message CompleteProfileTrackerOAuthResponse {
+  TrackerLinkSummary link = 1;
+}
+
+message UnlinkProfileTrackerRequest {
+  string profile_id = 1;
+  string plugin_id = 2;
+}
+
+message UnlinkProfileTrackerResponse {}
+
+service ProfileService {
+  rpc ListProfiles(ListProfilesRequest) returns (ListProfilesResponse);
+  rpc CreateProfile(CreateProfileRequest) returns (CreateProfileResponse);
+  rpc UpdatePlaybackPreferences(UpdatePlaybackPreferencesRequest) returns (UpdatePlaybackPreferencesResponse);
+  rpc StartProfileTrackerOAuth(StartProfileTrackerOAuthRequest) returns (StartProfileTrackerOAuthResponse);
+  rpc CompleteProfileTrackerOAuth(CompleteProfileTrackerOAuthRequest) returns (CompleteProfileTrackerOAuthResponse);
+  rpc UnlinkProfileTracker(UnlinkProfileTrackerRequest) returns (UnlinkProfileTrackerResponse);
+}
+
+// ---------------------------------------------------------------------------
+// LibraryService & MediaService
+// ---------------------------------------------------------------------------
+message LibraryEntry {
+  string profile_id = 1;
+  suyori.common.v1.CanonicalRef media = 2;
+  suyori.common.v1.WatchStatus status = 3;
+  uint32 progress_count = 4;
+  repeated string watched_episode_ids = 5;
+  uint32 rewatch_count = 6;
+  optional uint32 score_normalized = 7;
+  optional google.protobuf.Timestamp started_at = 8;
+  optional google.protobuf.Timestamp completed_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+  string notes = 11;
+  bool is_private = 12;
+  repeated string custom_lists = 13;
+}
+
+message SyncConflict {
+  string conflict_id = 1;
+  string profile_id = 2;
+  suyori.common.v1.CanonicalRef media = 3;
+  string plugin_id = 4;
+  string field_name = 5;
+  string local_value = 6;
+  string remote_value = 7;
+  google.protobuf.Timestamp detected_at = 8;
+}
+
+message GetLibraryEntryRequest {
+  string profile_id = 1;
+  string canonical_media_id = 2;
+}
+
+message GetLibraryEntryResponse {
+  optional LibraryEntry entry = 1;
+}
+
+message ListLibraryEntriesRequest {
+  string profile_id = 1;
+  optional suyori.common.v1.MediaDomain domain = 2;
+  repeated suyori.common.v1.WatchStatus statuses = 3;
+  suyori.common.v1.PageRequest page = 4;
+}
+
+message ListLibraryEntriesResponse {
+  repeated LibraryEntry entries = 1;
+  suyori.common.v1.PageResponse page = 2;
+}
+
+message UpdateLibraryEntryRequest {
+  string profile_id = 1;
+  string canonical_media_id = 2;
+  optional suyori.common.v1.WatchStatus status = 3;
+  optional uint32 score_normalized = 4;
+  optional uint32 rewatch_count = 5;
+  optional string notes = 6;
+  optional bool is_private = 7;
+  repeated string custom_lists = 8;
+  string idempotency_key = 9;
+}
+
+message UpdateLibraryEntryResponse {
+  LibraryEntry entry = 1;
+}
+
+message MarkEpisodeWatchedRequest {
+  string profile_id = 1;
+  string canonical_media_id = 2;
+  string canonical_episode_id = 3;
+  bool watched = 4;
+  optional double position_seconds = 5;
+  optional double duration_seconds = 6;
+  string idempotency_key = 7;
+}
+
+message MarkEpisodeWatchedResponse {
+  LibraryEntry entry = 1;
+}
+
+message ResolveSyncConflictRequest {
+  string conflict_id = 1;
+  suyori.common.v1.ConflictPolicy resolution = 2;
+}
+
+message ResolveSyncConflictResponse {
+  LibraryEntry entry = 1;
+}
+
+service LibraryService {
+  rpc GetLibraryEntry(GetLibraryEntryRequest) returns (GetLibraryEntryResponse);
+  rpc ListLibraryEntries(ListLibraryEntriesRequest) returns (ListLibraryEntriesResponse);
+  rpc UpdateLibraryEntry(UpdateLibraryEntryRequest) returns (UpdateLibraryEntryResponse);
+  rpc MarkEpisodeWatched(MarkEpisodeWatchedRequest) returns (MarkEpisodeWatchedResponse);
+  rpc ResolveSyncConflict(ResolveSyncConflictRequest) returns (ResolveSyncConflictResponse);
+}
+
+message CanonicalMedia {
+  suyori.common.v1.CanonicalRef ref = 1;
+  suyori.plugin.v1.MediaMetadata metadata = 2;
+  optional LibraryEntry profile_entry = 3;
+}
+
+message GetMediaRequest {
+  string profile_id = 1;
+  string canonical_media_id = 2;
+}
+
+message GetMediaResponse {
+  CanonicalMedia media = 1;
+  repeated suyori.plugin.v1.EpisodeMetadata episodes = 2;
+}
+
+message SearchMediaRequest {
+  string profile_id = 1;
+  optional suyori.common.v1.MediaDomain domain = 2;
+  string query = 3;
+  suyori.common.v1.PageRequest page = 4;
+}
+
+message SearchMediaResponse {
+  repeated CanonicalMedia items = 1;
+  suyori.common.v1.PageResponse page = 2;
+}
+
+service MediaService {
+  rpc GetMedia(GetMediaRequest) returns (GetMediaResponse);
+  rpc SearchMedia(SearchMediaRequest) returns (SearchMediaResponse);
+}
+
+// ---------------------------------------------------------------------------
+// ViewService (Server-evaluated Catalogs, SmartViews, and Shelves)
+// ---------------------------------------------------------------------------
+message RenderedShelf {
+  string shelf_id = 1;
+  string title = 2;
+  string placement = 3;
+  bool degraded = 4;
+  string degradation_reason = 5;
+  repeated CanonicalMedia items = 6;
+  suyori.common.v1.PageResponse page = 7;
+}
+
+message GetLayoutRequest {
+  string profile_id = 1;
+  string placement = 2;
+  uint32 items_per_shelf = 3;
+}
+
+message GetLayoutResponse {
+  repeated RenderedShelf shelves = 1;
+  bool profile_customization_allowed = 2;
+}
+
+message EvaluateSmartViewRequest {
+  string profile_id = 1;
+  string view_id = 2;
+  suyori.common.v1.PageRequest page = 3;
+}
+
+message EvaluateSmartViewResponse {
+  string view_id = 1;
+  string title = 2;
+  bool degraded = 3;
+  repeated CanonicalMedia items = 4;
+  suyori.common.v1.PageResponse page = 5;
+}
+
+service ViewService {
+  rpc GetLayout(GetLayoutRequest) returns (GetLayoutResponse);
+  rpc EvaluateSmartView(EvaluateSmartViewRequest) returns (EvaluateSmartViewResponse);
+}
+
+// ---------------------------------------------------------------------------
+// PlaybackService & WatchTogetherService
+// ---------------------------------------------------------------------------
+message RankedStreamOption {
+  string option_id = 1;
+  string release_title = 2;
+  int32 total_score = 3;
+  repeated string badges = 4;
+  suyori.plugin.v1.AvailabilityState availability = 5;
+  suyori.common.v1.DeliveryMode predicted_mode = 6;
+  uint64 size_bytes = 7;
+}
+
+message ResolvePlaybackRequest {
+  string profile_id = 1;
+  string canonical_media_id = 2;
+  optional string canonical_episode_id = 3;
+  suyori.common.v1.ClientCapabilities client = 4;
+  optional string preferred_option_id = 5;
+}
+
+message ResolvePlaybackResponse {
+  suyori.plugin.v1.MediaStreamDescriptor primary_stream = 1;
+  repeated RankedStreamOption fallback_options = 2;
+  repeated suyori.plugin.v1.SubtitleTrack subtitles = 3;
+  repeated suyori.plugin.v1.MediaSegment segments = 4;
+  repeated suyori.plugin.v1.ChapterMark chapters = 5;
+  optional suyori.plugin.v1.TrickplaySheet trickplay = 6;
+  suyori.common.v1.FallbackTrace trace = 7;
+}
+
+message ReportPlaybackProgressRequest {
+  string profile_id = 1;
+  string canonical_media_id = 2;
+  optional string canonical_episode_id = 3;
+  double position_seconds = 4;
+  double duration_seconds = 5;
+  bool paused = 6;
+  string playback_session_id = 7;
+}
+
+message ReportPlaybackProgressResponse {
+  bool auto_marked_watched = 1;
+}
+
+service PlaybackService {
+  rpc ResolvePlayback(ResolvePlaybackRequest) returns (ResolvePlaybackResponse);
+  rpc ReportPlaybackProgress(ReportPlaybackProgressRequest) returns (ReportPlaybackProgressResponse);
+}
+
+message WatchTogetherRoom {
+  string room_id = 1;
+  string host_profile_id = 2;
+  suyori.common.v1.CanonicalRef media = 3;
+  optional suyori.common.v1.EpisodeRef episode = 4;
+  bool playing = 5;
+  double position_seconds = 6;
+  double playback_rate = 7;
+  uint64 revision = 8;
+  google.protobuf.Timestamp state_timestamp = 9;
+  repeated string participant_profile_ids = 10;
+}
+
+message CreateWatchTogetherRoomRequest {
+  string profile_id = 1;
+  string canonical_media_id = 2;
+  optional string canonical_episode_id = 3;
+}
+
+message CreateWatchTogetherRoomResponse {
+  WatchTogetherRoom room = 1;
+}
+
+message JoinWatchTogetherRoomRequest {
+  string profile_id = 1;
+  string room_id = 2;
+}
+
+message JoinWatchTogetherRoomResponse {
+  WatchTogetherRoom room = 1;
+}
+
+message SyncWatchTogetherStateRequest {
+  string profile_id = 1;
+  string room_id = 2;
+  bool playing = 3;
+  double position_seconds = 4;
+  double playback_rate = 5;
+  uint64 expected_revision = 6;
+}
+
+message SyncWatchTogetherStateResponse {
+  WatchTogetherRoom room = 1;
+}
+
+message LeaveWatchTogetherRoomRequest {
+  string profile_id = 1;
+  string room_id = 2;
+}
+
+message LeaveWatchTogetherRoomResponse {}
+
+service WatchTogetherService {
+  rpc CreateWatchTogetherRoom(CreateWatchTogetherRoomRequest) returns (CreateWatchTogetherRoomResponse);
+  rpc JoinWatchTogetherRoom(JoinWatchTogetherRoomRequest) returns (JoinWatchTogetherRoomResponse);
+  rpc SyncWatchTogetherState(SyncWatchTogetherStateRequest) returns (SyncWatchTogetherStateResponse);
+  rpc LeaveWatchTogetherRoom(LeaveWatchTogetherRoomRequest) returns (LeaveWatchTogetherRoomResponse);
+}

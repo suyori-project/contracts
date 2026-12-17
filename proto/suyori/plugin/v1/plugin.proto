@@ -1,0 +1,86 @@
+syntax = "proto3";
+
+package suyori.plugin.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "suyori/common/v1/types.proto";
+
+// All 16 independently optional plugin categories in Suyori.
+enum PluginCategory {
+  PLUGIN_CATEGORY_UNSPECIFIED = 0;
+  PLUGIN_CATEGORY_IDENTITY = 1;
+  PLUGIN_CATEGORY_LIBRARY = 2;
+  PLUGIN_CATEGORY_METADATA = 3;
+  PLUGIN_CATEGORY_MAPPING = 4;
+  PLUGIN_CATEGORY_CATALOG = 5;
+  PLUGIN_CATEGORY_RECOMMENDATION = 6;
+  PLUGIN_CATEGORY_INDEXER = 7;
+  PLUGIN_CATEGORY_RELEASE_INTELLIGENCE = 8;
+  PLUGIN_CATEGORY_SOURCE = 9;
+  PLUGIN_CATEGORY_STORAGE = 10;
+  PLUGIN_CATEGORY_SUBTITLES = 11;
+  PLUGIN_CATEGORY_PLAYBACK_ENRICHMENT = 12;
+  PLUGIN_CATEGORY_PLAYBACK_TRANSFORM = 13;
+  PLUGIN_CATEGORY_NOTIFICATIONS = 14;
+  PLUGIN_CATEGORY_PRESENCE = 15;
+  PLUGIN_CATEGORY_IMPORT_EXPORT = 16;
+}
+
+message PluginManifest {
+  string id = 1;
+  string name = 2;
+  string version = 3;
+  string contract_version = 4;
+  string license_spdx = 5;
+  repeated PluginCategory categories = 6;
+  repeated suyori.common.v1.MediaDomain supported_domains = 7;
+  repeated string egress_hosts_hint = 8;
+  bool supports_batching = 9;
+}
+
+message RateLimitBucket {
+  string bucket_name = 1;
+  uint32 limit = 2;
+  uint32 remaining = 3;
+  google.protobuf.Timestamp reset_at = 4;
+}
+
+message GetManifestRequest {}
+
+message GetManifestResponse {
+  PluginManifest manifest = 1;
+}
+
+message HealthCheckRequest {}
+
+message HealthCheckResponse {
+  suyori.common.v1.HealthState state = 1;
+  string message = 2;
+  google.protobuf.Timestamp checked_at = 3;
+  map<string, string> details = 4;
+}
+
+message ValidateConfigRequest {
+  google.protobuf.Struct config = 1;
+}
+
+message ValidateConfigResponse {
+  bool valid = 1;
+  repeated string errors = 2;
+  repeated string warnings = 3;
+}
+
+message GetRateLimitStatusRequest {}
+
+message GetRateLimitStatusResponse {
+  repeated RateLimitBucket buckets = 1;
+}
+
+// Mandatory lifecycle and introspection service implemented by every Suyori plugin.
+service PluginService {
+  rpc GetManifest(GetManifestRequest) returns (GetManifestResponse);
+  rpc HealthCheck(HealthCheckRequest) returns (HealthCheckResponse);
+  rpc ValidateConfig(ValidateConfigRequest) returns (ValidateConfigResponse);
+  rpc GetRateLimitStatus(GetRateLimitStatusRequest) returns (GetRateLimitStatusResponse);
+}

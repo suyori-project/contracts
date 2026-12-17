@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package suyori.plugin.v1;
+
+import "suyori/common/v1/types.proto";
+import "suyori/plugin/v1/indexer.proto";
+
+message ReleaseIntelligenceCapabilities {
+  repeated suyori.common.v1.MediaDomain supported_domains = 1;
+  bool supports_candidate_annotations = 2;
+  bool supports_rule_packs = 3;
+  bool supports_file_hash_verification = 4;
+}
+
+message CandidateSignal {
+  string candidate_id = 1;
+  string signal_key = 2;
+  string tier = 3;
+  int32 score_delta_hint = 4;
+  repeated string badges = 5;
+  map<string, string> metadata = 6;
+}
+
+message RulePackDescriptor {
+  string pack_id = 1;
+  string name = 2;
+  string revision = 3;
+  suyori.common.v1.MediaDomain domain = 4;
+}
+
+message GetReleaseIntelligenceCapabilitiesRequest {}
+
+message GetReleaseIntelligenceCapabilitiesResponse {
+  ReleaseIntelligenceCapabilities capabilities = 1;
+}
+
+message AnalyzeCandidatesRequest {
+  suyori.common.v1.CanonicalRef media = 1;
+  optional suyori.common.v1.EpisodeRef episode = 2;
+  repeated ReleaseCandidate candidates = 3;
+}
+
+message AnalyzeCandidatesResponse {
+  repeated CandidateSignal signals = 1;
+}
+
+message ListRulePacksRequest {}
+
+message ListRulePacksResponse {
+  repeated RulePackDescriptor packs = 1;
+}
+
+message FetchRulePackRequest {
+  string pack_id = 1;
+}
+
+message FetchRulePackResponse {
+  RulePackDescriptor descriptor = 1;
+  string format = 2;
+  bytes content = 3;
+}
+
+service ReleaseIntelligencePluginService {
+  rpc GetReleaseIntelligenceCapabilities(GetReleaseIntelligenceCapabilitiesRequest) returns (GetReleaseIntelligenceCapabilitiesResponse);
+  rpc AnalyzeCandidates(AnalyzeCandidatesRequest) returns (AnalyzeCandidatesResponse);
+  rpc ListRulePacks(ListRulePacksRequest) returns (ListRulePacksResponse);
+  rpc FetchRulePack(FetchRulePackRequest) returns (FetchRulePackResponse);
+}

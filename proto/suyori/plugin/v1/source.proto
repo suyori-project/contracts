@@ -1,0 +1,145 @@
+syntax = "proto3";
+
+package suyori.plugin.v1;
+
+import "google/protobuf/timestamp.proto";
+import "suyori/common/v1/types.proto";
+import "suyori/plugin/v1/indexer.proto";
+
+enum AvailabilityState {
+  AVAILABILITY_STATE_UNSPECIFIED = 0;
+  AVAILABILITY_STATE_INSTANT_CACHED = 1;
+  AVAILABILITY_STATE_ON_DEMAND_STREAMABLE = 2;
+  AVAILABILITY_STATE_UNCACHED_DOWNLOAD_REQUIRED = 3;
+  AVAILABILITY_STATE_UNAVAILABLE = 4;
+}
+
+message SourceCapabilities {
+  repeated ReleaseProtocol supported_protocols = 1;
+  bool supports_instant_cache_check = 2;
+  bool supports_direct_redirect = 3;
+  bool supports_byte_range_stream = 4;
+  bool supports_uncached_acquisition = 5;
+  bool supports_prewarm = 6;
+}
+
+message CandidateAvailability {
+  string candidate_id = 1;
+  AvailabilityState state = 2;
+  repeated string matched_file_names = 3;
+  optional uint64 matched_file_size_bytes = 4;
+}
+
+message MediaStreamDescriptor {
+  string session_id = 1;
+  suyori.common.v1.DeliveryMode delivery_mode = 2;
+  string stream_url = 3;
+  map<string, string> required_headers = 4;
+  string container = 5;
+  string video_codec = 6;
+  string audio_codec = 7;
+  suyori.common.v1.HdrProfile hdr_profile = 8;
+  uint32 width = 9;
+  uint32 height = 10;
+  uint64 size_bytes = 11;
+  bool supports_byte_range = 12;
+  optional google.protobuf.Timestamp expires_at = 13;
+}
+
+message GetSourceCapabilitiesRequest {}
+
+message GetSourceCapabilitiesResponse {
+  SourceCapabilities capabilities = 1;
+}
+
+message CheckAvailabilityRequest {
+  repeated ReleaseCandidate candidates = 1;
+  optional suyori.common.v1.EpisodeRef episode = 2;
+}
+
+message CheckAvailabilityResponse {
+  repeated CandidateAvailability items = 1;
+}
+
+message ResolveStreamRequest {
+  ReleaseCandidate candidate = 1;
+  optional suyori.common.v1.EpisodeRef episode = 2;
+  bool allow_uncached = 3;
+  bool prefer_direct_redirect = 4;
+  bytes raw_payload = 5;
+}
+
+message ResolveStreamResponse {
+  MediaStreamDescriptor stream = 1;
+}
+
+message ReleaseSourceSessionRequest {
+  string session_id = 1;
+}
+
+message ReleaseSourceSessionResponse {}
+
+service SourcePluginService {
+  rpc GetSourceCapabilities(GetSourceCapabilitiesRequest) returns (GetSourceCapabilitiesResponse);
+  rpc CheckAvailability(CheckAvailabilityRequest) returns (CheckAvailabilityResponse);
+  rpc ResolveStream(ResolveStreamRequest) returns (ResolveStreamResponse);
+  rpc ReleaseSourceSession(ReleaseSourceSessionRequest) returns (ReleaseSourceSessionResponse);
+}
+
+message StorageCapabilities {
+  bool read_only = 1;
+  bool supports_direct_url = 2;
+  bool supports_byte_range = 3;
+  bool supports_file_hashing = 4;
+  repeated string hash_algorithms = 5;
+}
+
+message StorageItem {
+  string item_id = 1;
+  string path = 2;
+  uint64 size_bytes = 3;
+  google.protobuf.Timestamp modified_at = 4;
+  map<string, string> hashes = 5;
+}
+
+message GetStorageCapabilitiesRequest {}
+
+message GetStorageCapabilitiesResponse {
+  StorageCapabilities capabilities = 1;
+}
+
+message ListStorageItemsRequest {
+  string prefix = 1;
+  suyori.common.v1.PageRequest page = 2;
+}
+
+message ListStorageItemsResponse {
+  repeated StorageItem items = 1;
+  suyori.common.v1.PageResponse page = 2;
+}
+
+message StatStorageItemRequest {
+  string item_id = 1;
+}
+
+message StatStorageItemResponse {
+  StorageItem item = 1;
+}
+
+message GetStorageDirectUrlRequest {
+  string item_id = 1;
+  uint32 ttl_seconds = 2;
+}
+
+message GetStorageDirectUrlResponse {
+  string url = 1;
+  map<string, string> headers = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+service StoragePluginService {
+  rpc GetStorageCapabilities(GetStorageCapabilitiesRequest) returns (GetStorageCapabilitiesResponse);
+  rpc ListStorageItems(ListStorageItemsRequest) returns (ListStorageItemsResponse);
+  rpc StatStorageItem(StatStorageItemRequest) returns (StatStorageItemResponse);
+  rpc GetStorageDirectUrl(GetStorageDirectUrlRequest) returns (GetStorageDirectUrlResponse);
+}

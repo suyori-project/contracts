@@ -1,0 +1,144 @@
+syntax = "proto3";
+
+package suyori.plugin.v1;
+
+import "google/protobuf/timestamp.proto";
+import "suyori/common/v1/types.proto";
+
+message LibraryCapabilities {
+  repeated suyori.common.v1.MediaDomain supported_domains = 1;
+  repeated suyori.common.v1.WatchStatus supported_statuses = 2;
+  bool supports_pull = 3;
+  bool supports_push = 4;
+  bool supports_delete = 5;
+  bool supports_delta_cursor = 6;
+  bool supports_activity_watermark = 7;
+  bool supports_episode_granularity = 8;
+  bool supports_rewatch_count = 9;
+  bool supports_notes = 10;
+  bool supports_custom_lists = 11;
+  bool supports_private_flag = 12;
+  bool supports_oauth_linking = 13;
+  uint32 score_max = 14;
+  float score_step = 15;
+}
+
+message TrackerAuthContext {
+  string account_handle = 1;
+  string access_token = 2;
+  string refresh_token = 3;
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+message RemoteLibraryEntry {
+  suyori.common.v1.ExternalId external_id = 1;
+  suyori.common.v1.WatchStatus status = 2;
+  uint32 progress_count = 3;
+  repeated suyori.common.v1.EpisodeRef watched_episodes = 4;
+  uint32 rewatch_count = 5;
+  optional uint32 score_normalized = 6;
+  optional google.protobuf.Timestamp started_at = 7;
+  optional google.protobuf.Timestamp completed_at = 8;
+  optional google.protobuf.Timestamp updated_at = 9;
+  string notes = 10;
+  bool is_private = 11;
+  repeated string custom_lists = 12;
+  string remote_entry_id = 13;
+}
+
+message GetLibraryCapabilitiesRequest {}
+
+message GetLibraryCapabilitiesResponse {
+  LibraryCapabilities capabilities = 1;
+}
+
+message GetActivityWatermarkRequest {
+  TrackerAuthContext auth = 1;
+  repeated suyori.common.v1.MediaDomain domains = 2;
+}
+
+message GetActivityWatermarkResponse {
+  string watermark = 1;
+  google.protobuf.Timestamp checked_at = 2;
+}
+
+message ListRemoteEntriesRequest {
+  TrackerAuthContext auth = 1;
+  suyori.common.v1.MediaDomain domain = 2;
+  suyori.common.v1.PageRequest page = 3;
+}
+
+message ListRemoteEntriesResponse {
+  repeated RemoteLibraryEntry entries = 1;
+  suyori.common.v1.PageResponse page = 2;
+  string watermark = 3;
+}
+
+message ListRemoteDeltaRequest {
+  TrackerAuthContext auth = 1;
+  suyori.common.v1.MediaDomain domain = 2;
+  string since_cursor = 3;
+}
+
+message ListRemoteDeltaResponse {
+  repeated RemoteLibraryEntry upserted = 1;
+  repeated suyori.common.v1.ExternalId deleted = 2;
+  string next_cursor = 3;
+}
+
+message UpsertRemoteEntriesRequest {
+  TrackerAuthContext auth = 1;
+  repeated RemoteLibraryEntry entries = 2;
+}
+
+message UpsertRemoteEntriesResponse {
+  repeated RemoteLibraryEntry saved = 1;
+  repeated string failed_external_ids = 2;
+}
+
+message DeleteRemoteEntriesRequest {
+  TrackerAuthContext auth = 1;
+  repeated suyori.common.v1.ExternalId external_ids = 2;
+}
+
+message DeleteRemoteEntriesResponse {
+  repeated string deleted_external_ids = 1;
+}
+
+message StartTrackerOAuthRequest {
+  string redirect_uri = 1;
+  string state = 2;
+}
+
+message StartTrackerOAuthResponse {
+  string authorization_url = 1;
+}
+
+message ExchangeTrackerOAuthRequest {
+  string code = 1;
+  string redirect_uri = 2;
+}
+
+message ExchangeTrackerOAuthResponse {
+  TrackerAuthContext auth = 1;
+}
+
+message RefreshTrackerOAuthRequest {
+  string refresh_token = 1;
+}
+
+message RefreshTrackerOAuthResponse {
+  TrackerAuthContext auth = 1;
+}
+
+service LibraryPluginService {
+  rpc GetLibraryCapabilities(GetLibraryCapabilitiesRequest) returns (GetLibraryCapabilitiesResponse);
+  rpc GetActivityWatermark(GetActivityWatermarkRequest) returns (GetActivityWatermarkResponse);
+  rpc ListRemoteEntries(ListRemoteEntriesRequest) returns (ListRemoteEntriesResponse);
+  rpc ListRemoteDelta(ListRemoteDeltaRequest) returns (ListRemoteDeltaResponse);
+  rpc UpsertRemoteEntries(UpsertRemoteEntriesRequest) returns (UpsertRemoteEntriesResponse);
+  rpc DeleteRemoteEntries(DeleteRemoteEntriesRequest) returns (DeleteRemoteEntriesResponse);
+  rpc StartTrackerOAuth(StartTrackerOAuthRequest) returns (StartTrackerOAuthResponse);
+  rpc ExchangeTrackerOAuth(ExchangeTrackerOAuthRequest) returns (ExchangeTrackerOAuthResponse);
+  rpc RefreshTrackerOAuth(RefreshTrackerOAuthRequest) returns (RefreshTrackerOAuthResponse);
+}

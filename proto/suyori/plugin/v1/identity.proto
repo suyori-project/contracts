@@ -1,0 +1,116 @@
+syntax = "proto3";
+
+package suyori.plugin.v1;
+
+import "google/protobuf/timestamp.proto";
+
+message IdentityCapabilities {
+  bool supports_oidc_pkce = 1;
+  bool supports_device_flow = 2;
+  bool supports_inbound_scim = 3;
+  bool supports_trusted_headers = 4;
+  bool supports_personal_access_tokens = 5;
+  bool supports_group_claims = 6;
+}
+
+message IdentityPrincipal {
+  string external_subject = 1;
+  string username = 2;
+  string display_name = 3;
+  string email = 4;
+  bool active = 5;
+  repeated string groups = 6;
+  map<string, string> claims = 7;
+}
+
+message GetIdentityCapabilitiesRequest {}
+
+message GetIdentityCapabilitiesResponse {
+  IdentityCapabilities capabilities = 1;
+}
+
+message StartAuthorizationRequest {
+  string redirect_uri = 1;
+  string state = 2;
+  string code_challenge = 3;
+  string code_challenge_method = 4;
+  repeated string scopes = 5;
+}
+
+message StartAuthorizationResponse {
+  string authorization_url = 1;
+}
+
+message CompleteAuthorizationRequest {
+  string code = 1;
+  string redirect_uri = 2;
+  string code_verifier = 3;
+}
+
+message CompleteAuthorizationResponse {
+  IdentityPrincipal principal = 1;
+  string access_token = 2;
+  string refresh_token = 3;
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+message StartDeviceFlowRequest {
+  repeated string scopes = 1;
+}
+
+message StartDeviceFlowResponse {
+  string device_code = 1;
+  string user_code = 2;
+  string verification_uri = 3;
+  string verification_uri_complete = 4;
+  uint32 expires_in_seconds = 5;
+  uint32 poll_interval_seconds = 6;
+}
+
+message PollDeviceFlowRequest {
+  string device_code = 1;
+}
+
+message PollDeviceFlowResponse {
+  bool authorized = 1;
+  bool pending = 2;
+  IdentityPrincipal principal = 3;
+  string access_token = 4;
+  string refresh_token = 5;
+  google.protobuf.Timestamp expires_at = 6;
+}
+
+message ValidateCredentialRequest {
+  string bearer_token = 1;
+  map<string, string> headers = 2;
+}
+
+message ValidateCredentialResponse {
+  bool valid = 1;
+  IdentityPrincipal principal = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message HandleScimRequest {
+  string method = 1;
+  string path = 2;
+  bytes body = 3;
+  map<string, string> headers = 4;
+}
+
+message HandleScimResponse {
+  uint32 status_code = 1;
+  bytes body = 2;
+  repeated IdentityPrincipal upserted_principals = 3;
+  repeated string deactivated_subjects = 4;
+}
+
+service IdentityPluginService {
+  rpc GetIdentityCapabilities(GetIdentityCapabilitiesRequest) returns (GetIdentityCapabilitiesResponse);
+  rpc StartAuthorization(StartAuthorizationRequest) returns (StartAuthorizationResponse);
+  rpc CompleteAuthorization(CompleteAuthorizationRequest) returns (CompleteAuthorizationResponse);
+  rpc StartDeviceFlow(StartDeviceFlowRequest) returns (StartDeviceFlowResponse);
+  rpc PollDeviceFlow(PollDeviceFlowRequest) returns (PollDeviceFlowResponse);
+  rpc ValidateCredential(ValidateCredentialRequest) returns (ValidateCredentialResponse);
+  rpc HandleScim(HandleScimRequest) returns (HandleScimResponse);
+}

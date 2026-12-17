@@ -1,0 +1,105 @@
+syntax = "proto3";
+
+package suyori.plugin.v1;
+
+import "google/protobuf/timestamp.proto";
+import "suyori/common/v1/types.proto";
+
+message MetadataCapabilities {
+  repeated suyori.common.v1.MediaDomain supported_domains = 1;
+  repeated string supported_id_providers = 2;
+  bool supports_episodes = 3;
+  bool supports_relations = 4;
+  bool supports_artwork = 5;
+  bool supports_search = 6;
+  uint32 max_batch_size = 7;
+}
+
+message MediaRelation {
+  suyori.common.v1.RelationType relation_type = 1;
+  suyori.common.v1.ExternalId target_external_id = 2;
+}
+
+message EpisodeMetadata {
+  suyori.common.v1.EpisodeRef episode_ref = 1;
+  repeated suyori.common.v1.LocalizedText titles = 2;
+  repeated suyori.common.v1.LocalizedText synopses = 3;
+  optional google.protobuf.Timestamp aired_at = 4;
+  optional uint32 runtime_seconds = 5;
+  repeated suyori.common.v1.Artwork artwork = 6;
+}
+
+message MediaMetadata {
+  suyori.common.v1.MediaDomain domain = 1;
+  repeated suyori.common.v1.ExternalId external_ids = 2;
+  suyori.common.v1.AnimeFormat anime_format = 3;
+  suyori.common.v1.ReleaseStatus release_status = 4;
+  repeated suyori.common.v1.LocalizedText titles = 5;
+  repeated suyori.common.v1.LocalizedText synopses = 6;
+  optional uint32 release_year = 7;
+  optional google.protobuf.Timestamp started_at = 8;
+  optional google.protobuf.Timestamp ended_at = 9;
+  optional uint32 total_episodes = 10;
+  optional uint32 runtime_seconds = 11;
+  repeated string genres = 12;
+  repeated string tags = 13;
+  repeated string studios = 14;
+  optional float community_score = 15;
+  repeated suyori.common.v1.Artwork artwork = 16;
+  repeated MediaRelation relations = 17;
+  bool is_adult = 18;
+}
+
+message GetMetadataCapabilitiesRequest {}
+
+message GetMetadataCapabilitiesResponse {
+  MetadataCapabilities capabilities = 1;
+}
+
+message GetMediaMetadataRequest {
+  suyori.common.v1.ExternalId external_id = 1;
+  repeated string preferred_languages = 2;
+}
+
+message GetMediaMetadataResponse {
+  MediaMetadata metadata = 1;
+}
+
+message BatchGetMediaMetadataRequest {
+  repeated suyori.common.v1.ExternalId external_ids = 1;
+  repeated string preferred_languages = 2;
+}
+
+message BatchGetMediaMetadataResponse {
+  repeated MediaMetadata items = 1;
+}
+
+message GetEpisodesMetadataRequest {
+  suyori.common.v1.ExternalId external_id = 1;
+  optional uint32 season_number = 2;
+  repeated string preferred_languages = 3;
+}
+
+message GetEpisodesMetadataResponse {
+  repeated EpisodeMetadata episodes = 1;
+}
+
+message SearchMediaMetadataRequest {
+  suyori.common.v1.MediaDomain domain = 1;
+  string query = 2;
+  optional uint32 release_year = 3;
+  suyori.common.v1.PageRequest page = 4;
+}
+
+message SearchMediaMetadataResponse {
+  repeated MediaMetadata items = 1;
+  suyori.common.v1.PageResponse page = 2;
+}
+
+service MetadataPluginService {
+  rpc GetMetadataCapabilities(GetMetadataCapabilitiesRequest) returns (GetMetadataCapabilitiesResponse);
+  rpc GetMediaMetadata(GetMediaMetadataRequest) returns (GetMediaMetadataResponse);
+  rpc BatchGetMediaMetadata(BatchGetMediaMetadataRequest) returns (BatchGetMediaMetadataResponse);
+  rpc GetEpisodesMetadata(GetEpisodesMetadataRequest) returns (GetEpisodesMetadataResponse);
+  rpc SearchMediaMetadata(SearchMediaMetadataRequest) returns (SearchMediaMetadataResponse);
+}

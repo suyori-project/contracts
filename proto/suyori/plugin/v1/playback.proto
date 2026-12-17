@@ -1,0 +1,179 @@
+syntax = "proto3";
+
+package suyori.plugin.v1;
+
+import "suyori/common/v1/types.proto";
+import "suyori/plugin/v1/source.proto";
+
+// Subtitles plugin contract.
+message SubtitleTrack {
+  string track_id = 1;
+  string language = 2;
+  string label = 3;
+  string format = 4;
+  bool hearing_impaired = 5;
+  bool forced = 6;
+  string source_plugin_id = 7;
+  optional float match_confidence = 8;
+}
+
+message SearchSubtitlesRequest {
+  suyori.common.v1.CanonicalRef media = 1;
+  optional suyori.common.v1.EpisodeRef episode = 2;
+  repeated string languages = 3;
+  string file_hash = 4;
+  string release_title = 5;
+}
+
+message SearchSubtitlesResponse {
+  repeated SubtitleTrack tracks = 1;
+}
+
+message FetchSubtitleRequest {
+  string track_id = 1;
+}
+
+message FetchSubtitleResponse {
+  string format = 1;
+  string content_type = 2;
+  bytes payload = 3;
+}
+
+service SubtitlesPluginService {
+  rpc SearchSubtitles(SearchSubtitlesRequest) returns (SearchSubtitlesResponse);
+  rpc FetchSubtitle(FetchSubtitleRequest) returns (FetchSubtitleResponse);
+}
+
+// Playback enrichment (intro/outro skip segments, chapters, trickplay).
+enum MediaSegmentKind {
+  MEDIA_SEGMENT_KIND_UNSPECIFIED = 0;
+  MEDIA_SEGMENT_KIND_INTRO = 1;
+  MEDIA_SEGMENT_KIND_OUTRO = 2;
+  MEDIA_SEGMENT_KIND_RECAP = 3;
+  MEDIA_SEGMENT_KIND_PREVIEW = 4;
+  MEDIA_SEGMENT_KIND_CREDITS = 5;
+}
+
+message MediaSegment {
+  MediaSegmentKind kind = 1;
+  double start_seconds = 2;
+  double end_seconds = 3;
+  string source_plugin_id = 4;
+}
+
+message ChapterMark {
+  string title = 1;
+  double start_seconds = 2;
+  double end_seconds = 3;
+}
+
+message TrickplaySheet {
+  uint32 interval_seconds = 1;
+  uint32 tile_width = 2;
+  uint32 tile_height = 3;
+  uint32 columns = 4;
+  uint32 rows = 5;
+  repeated string sprite_urls = 6;
+}
+
+message GetPlaybackSegmentsRequest {
+  suyori.common.v1.CanonicalRef media = 1;
+  optional suyori.common.v1.EpisodeRef episode = 2;
+  optional double duration_seconds = 3;
+}
+
+message GetPlaybackSegmentsResponse {
+  repeated MediaSegment segments = 1;
+}
+
+message GetChaptersRequest {
+  suyori.common.v1.CanonicalRef media = 1;
+  optional suyori.common.v1.EpisodeRef episode = 2;
+  string stream_url = 3;
+}
+
+message GetChaptersResponse {
+  repeated ChapterMark chapters = 1;
+}
+
+message GetTrickplayRequest {
+  suyori.common.v1.CanonicalRef media = 1;
+  optional suyori.common.v1.EpisodeRef episode = 2;
+}
+
+message GetTrickplayResponse {
+  optional TrickplaySheet sheet = 1;
+}
+
+service PlaybackEnrichmentPluginService {
+  rpc GetPlaybackSegments(GetPlaybackSegmentsRequest) returns (GetPlaybackSegmentsResponse);
+  rpc GetChapters(GetChaptersRequest) returns (GetChaptersResponse);
+  rpc GetTrickplay(GetTrickplayRequest) returns (GetTrickplayResponse);
+}
+
+// Optional, independently deployable FFmpeg remux / audio / HW video transform worker.
+message TransformCapabilities {
+  repeated suyori.common.v1.DeliveryMode supported_modes = 1;
+  repeated suyori.common.v1.HardwareAccelKind hardware_accel = 2;
+  bool preserves_ass_subtitles = 3;
+  bool preserves_embedded_fonts = 4;
+  bool preserves_chapters = 5;
+  bool preserves_hdr_metadata = 6;
+  uint32 max_concurrent_sessions = 7;
+  uint32 active_sessions = 8;
+}
+
+message TransformPolicyLimits {
+  bool allow_lossless_remux = 1;
+  bool allow_audio_transcode = 2;
+  bool allow_video_transcode = 3;
+  bool preserve_ass_subtitles = 4;
+  bool preserve_hdr_metadata = 5;
+  optional uint32 max_video_bitrate_kbps = 6;
+}
+
+message GetTransformCapabilitiesRequest {}
+
+message GetTransformCapabilitiesResponse {
+  TransformCapabilities capabilities = 1;
+}
+
+message PlanTransformRequest {
+  MediaStreamDescriptor source_stream = 1;
+  suyori.common.v1.ClientCapabilities client = 2;
+  TransformPolicyLimits limits = 3;
+}
+
+message PlanTransformResponse {
+  bool feasible = 1;
+  suyori.common.v1.DeliveryMode planned_mode = 2;
+  suyori.common.v1.HardwareAccelKind planned_hw_accel = 3;
+  string reason = 4;
+}
+
+message StartTransformSessionRequest {
+  MediaStreamDescriptor source_stream = 1;
+  suyori.common.v1.ClientCapabilities client = 2;
+  TransformPolicyLimits limits = 3;
+  double start_position_seconds = 4;
+}
+
+message StartTransformSessionResponse {
+  string transform_session_id = 1;
+  suyori.common.v1.DeliveryMode active_mode = 2;
+  string playlist_or_stream_url = 3;
+  map<string, string> headers = 4;
+}
+
+message StopTransformSessionRequest {
+  string transform_session_id = 1;
+}
+
+message StopTransformSessionResponse {}
+
+service PlaybackTransformPluginService {
+  rpc GetTransformCapabilities(GetTransformCapabilitiesRequest) returns (GetTransformCapabilitiesResponse);
+  rpc PlanTransform(PlanTransformRequest) returns (PlanTransformResponse);
+  rpc StartTransformSession(StartTransformSessionRequest) returns (StartTransformSessionResponse);
+  rpc StopTransformSession(StopTransformSessionRequest) returns (StopTransformSessionResponse);
+}

@@ -1,0 +1,109 @@
+syntax = "proto3";
+
+package suyori.ops.v1;
+
+import "google/protobuf/timestamp.proto";
+import "suyori/api/v1/public.proto";
+import "suyori/common/v1/types.proto";
+import "suyori/plugin/v1/plugin.proto";
+
+// Strictly read-only Operations & Diagnostics contract consumed by standalone ops-ui, cli, and operator.
+message InfrastructureBackendStatus {
+  string subsystem = 1;
+  string implementation = 2;
+  bool supports_ha = 3;
+  suyori.common.v1.HealthState state = 4;
+  string detail = 5;
+}
+
+message PluginStatusRecord {
+  suyori.plugin.v1.PluginManifest manifest = 1;
+  string endpoint = 2;
+  suyori.common.v1.HealthState health = 3;
+  suyori.common.v1.CircuitBreakerState circuit_breaker = 4;
+  repeated suyori.plugin.v1.RateLimitBucket rate_limits = 5;
+  uint64 total_requests = 6;
+  uint64 total_errors = 7;
+  optional google.protobuf.Timestamp last_checked_at = 8;
+  string last_error = 9;
+}
+
+message SyncQueueSummary {
+  string plugin_id = 1;
+  uint64 pending_outbox_items = 2;
+  uint64 failed_outbox_items = 3;
+  uint64 open_conflicts = 4;
+  optional google.protobuf.Timestamp last_successful_sync_at = 5;
+}
+
+message GetSystemOverviewRequest {}
+
+message GetSystemOverviewResponse {
+  string server_version = 1;
+  string contract_version = 2;
+  bool ha_mode = 3;
+  suyori.common.v1.HealthState overall_health = 4;
+  uint32 plugins_total = 5;
+  uint32 plugins_degraded = 6;
+  uint32 plugins_unhealthy = 7;
+  uint64 open_sync_conflicts = 8;
+  uint64 active_playback_sessions = 9;
+  uint64 active_watch_together_rooms = 10;
+  google.protobuf.Timestamp started_at = 11;
+}
+
+message ListPluginStatusesRequest {}
+
+message ListPluginStatusesResponse {
+  repeated PluginStatusRecord plugins = 1;
+}
+
+message GetInfrastructureStatusRequest {}
+
+message GetInfrastructureStatusResponse {
+  repeated InfrastructureBackendStatus backends = 1;
+}
+
+message ListSyncStatusesRequest {}
+
+message ListSyncStatusesResponse {
+  repeated SyncQueueSummary trackers = 1;
+}
+
+message ListAllSyncConflictsRequest {
+  suyori.common.v1.PageRequest page = 1;
+}
+
+message ListAllSyncConflictsResponse {
+  repeated suyori.api.v1.SyncConflict conflicts = 1;
+  suyori.common.v1.PageResponse page = 2;
+}
+
+// Returns the active declarative configuration with every secret reference redacted.
+message GetEffectiveConfigRequest {}
+
+message GetEffectiveConfigResponse {
+  string schema_version = 1;
+  string config_sha256 = 2;
+  string redacted_yaml = 3;
+  google.protobuf.Timestamp loaded_at = 4;
+}
+
+message ListPlaybackTracesRequest {
+  suyori.common.v1.PageRequest page = 1;
+}
+
+message ListPlaybackTracesResponse {
+  repeated suyori.common.v1.FallbackTrace traces = 1;
+  suyori.common.v1.PageResponse page = 2;
+}
+
+service OpsService {
+  rpc GetSystemOverview(GetSystemOverviewRequest) returns (GetSystemOverviewResponse);
+  rpc ListPluginStatuses(ListPluginStatusesRequest) returns (ListPluginStatusesResponse);
+  rpc GetInfrastructureStatus(GetInfrastructureStatusRequest) returns (GetInfrastructureStatusResponse);
+  rpc ListSyncStatuses(ListSyncStatusesRequest) returns (ListSyncStatusesResponse);
+  rpc ListAllSyncConflicts(ListAllSyncConflictsRequest) returns (ListAllSyncConflictsResponse);
+  rpc GetEffectiveConfig(GetEffectiveConfigRequest) returns (GetEffectiveConfigResponse);
+  rpc ListPlaybackTraces(ListPlaybackTracesRequest) returns (ListPlaybackTracesResponse);
+}

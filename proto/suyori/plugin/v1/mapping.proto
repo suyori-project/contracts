@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package suyori.plugin.v1;
+
+import "suyori/common/v1/types.proto";
+
+message MappingCapabilities {
+  repeated suyori.common.v1.MediaDomain supported_domains = 1;
+  repeated string providers = 2;
+  bool supports_episode_offsets = 3;
+  uint32 max_batch_size = 4;
+}
+
+message EpisodeOffsetRule {
+  suyori.common.v1.ExternalId target_external_id = 1;
+  optional uint32 target_season = 2;
+  uint32 source_episode_start = 3;
+  optional uint32 source_episode_end = 4;
+  int32 episode_offset = 5;
+}
+
+message IdMappingResult {
+  suyori.common.v1.ExternalId source = 1;
+  repeated suyori.common.v1.ExternalId resolved = 2;
+  repeated EpisodeOffsetRule episode_rules = 3;
+}
+
+message GetMappingCapabilitiesRequest {}
+
+message GetMappingCapabilitiesResponse {
+  MappingCapabilities capabilities = 1;
+}
+
+message ResolveIdsRequest {
+  suyori.common.v1.ExternalId source = 1;
+  repeated string target_providers = 2;
+}
+
+message ResolveIdsResponse {
+  IdMappingResult result = 1;
+}
+
+message BatchResolveIdsRequest {
+  repeated suyori.common.v1.ExternalId sources = 1;
+  repeated string target_providers = 2;
+}
+
+message BatchResolveIdsResponse {
+  repeated IdMappingResult results = 1;
+}
+
+message GetDatasetRevisionRequest {}
+
+message GetDatasetRevisionResponse {
+  string revision = 1;
+  uint64 total_mappings = 2;
+}
+
+service MappingPluginService {
+  rpc GetMappingCapabilities(GetMappingCapabilitiesRequest) returns (GetMappingCapabilitiesResponse);
+  rpc ResolveIds(ResolveIdsRequest) returns (ResolveIdsResponse);
+  rpc BatchResolveIds(BatchResolveIdsRequest) returns (BatchResolveIdsResponse);
+  rpc GetDatasetRevision(GetDatasetRevisionRequest) returns (GetDatasetRevisionResponse);
+}

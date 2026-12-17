@@ -1,0 +1,73 @@
+syntax = "proto3";
+
+package suyori.plugin.v1;
+
+import "google/protobuf/timestamp.proto";
+import "suyori/common/v1/types.proto";
+
+enum ReleaseProtocol {
+  RELEASE_PROTOCOL_UNSPECIFIED = 0;
+  RELEASE_PROTOCOL_BITTORRENT = 1;
+  RELEASE_PROTOCOL_USENET_NZB = 2;
+  RELEASE_PROTOCOL_HTTP_DIRECT = 3;
+  RELEASE_PROTOCOL_STORAGE_PATH = 4;
+}
+
+message IndexerCapabilities {
+  repeated suyori.common.v1.MediaDomain supported_domains = 1;
+  repeated ReleaseProtocol supported_protocols = 2;
+  repeated string supported_id_providers = 3;
+  bool supports_episode_filter = 4;
+  bool supports_season_packs = 5;
+}
+
+message ReleaseCandidate {
+  string candidate_id = 1;
+  string title = 2;
+  ReleaseProtocol protocol = 3;
+  string indexer_name = 4;
+  uint64 size_bytes = 5;
+  optional google.protobuf.Timestamp published_at = 6;
+  string info_hash = 7;
+  string payload_uri = 8;
+  optional uint32 seeders = 9;
+  optional uint32 leechers = 10;
+  optional uint32 grabs = 11;
+  repeated string languages = 12;
+  map<string, string> attributes = 13;
+}
+
+message GetIndexerCapabilitiesRequest {}
+
+message GetIndexerCapabilitiesResponse {
+  IndexerCapabilities capabilities = 1;
+}
+
+// Strictly ID-first search: core resolves canonical IDs before querying indexers.
+message SearchByIdsRequest {
+  suyori.common.v1.CanonicalRef media = 1;
+  optional suyori.common.v1.EpisodeRef episode = 2;
+  bool include_season_packs = 3;
+  uint32 max_results = 4;
+}
+
+message SearchByIdsResponse {
+  repeated ReleaseCandidate candidates = 1;
+}
+
+message FetchReleasePayloadRequest {
+  string candidate_id = 1;
+  string payload_uri = 2;
+}
+
+message FetchReleasePayloadResponse {
+  string content_type = 1;
+  bytes payload = 2;
+  string filename = 3;
+}
+
+service IndexerPluginService {
+  rpc GetIndexerCapabilities(GetIndexerCapabilitiesRequest) returns (GetIndexerCapabilitiesResponse);
+  rpc SearchByIds(SearchByIdsRequest) returns (SearchByIdsResponse);
+  rpc FetchReleasePayload(FetchReleasePayloadRequest) returns (FetchReleasePayloadResponse);
+}

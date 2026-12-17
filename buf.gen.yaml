@@ -1,0 +1,19 @@
+version: v2
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: github.com/suyori-project/sdk-go/gen
+plugins:
+  # Code generation targets are invoked by each official sdk-* repository.
+  # Reference remote plugins documented here for reproducibility.
+  - remote: buf.build/community/neoeinstein-prost:v0.4.0
+    out: gen/rust
+  - remote: buf.build/connectrpc/es:v1.6.1
+    out: gen/ts
+  - remote: buf.build/bufbuild/es:v2.2.3
+    out: gen/ts
+  - remote: buf.build/protocolbuffers/go:v1.36.5
+    out: gen/go
+  - remote: buf.build/connectrpc/go:v1.18.1
+    out: gen/go

@@ -1,0 +1,35 @@
+{
+  "apiVersion": "suyori.io/v1",
+  "kind": "ExportArchiveManifest",
+  "archive_id": "019b2e80-7f00-7000-8000-000000000001",
+  "exported_at": "2026-12-17T21:00:00Z",
+  "server_version": "0.1.0",
+  "scope": "profile",
+  "includes_secrets": false,
+  "streams": [
+    {
+      "path": "data/profiles.ndjson",
+      "record_type": "profiles",
+      "record_count": 1,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "data/canonical_media_refs.ndjson",
+      "record_type": "canonical_media_refs",
+      "record_count": 42,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "data/library_entries.ndjson",
+      "record_type": "library_entries",
+      "record_count": 42,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "data/watched_episodes.ndjson",
+      "record_type": "watched_episodes",
+      "record_count": 512,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

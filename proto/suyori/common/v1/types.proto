@@ -1,0 +1,206 @@
+syntax = "proto3";
+
+package suyori.common.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Strict 3-domain separation: Anime (including anime movies), non-anime Show, non-anime Movie.
+enum MediaDomain {
+  MEDIA_DOMAIN_UNSPECIFIED = 0;
+  MEDIA_DOMAIN_ANIME = 1;
+  MEDIA_DOMAIN_SHOW = 2;
+  MEDIA_DOMAIN_MOVIE = 3;
+}
+
+// Entry format within the Anime domain (AniDB / AniList entry-based model).
+enum AnimeFormat {
+  ANIME_FORMAT_UNSPECIFIED = 0;
+  ANIME_FORMAT_TV = 1;
+  ANIME_FORMAT_MOVIE = 2;
+  ANIME_FORMAT_OVA = 3;
+  ANIME_FORMAT_ONA = 4;
+  ANIME_FORMAT_SPECIAL = 5;
+  ANIME_FORMAT_MUSIC = 6;
+}
+
+enum ReleaseStatus {
+  RELEASE_STATUS_UNSPECIFIED = 0;
+  RELEASE_STATUS_RELEASING = 1;
+  RELEASE_STATUS_FINISHED = 2;
+  RELEASE_STATUS_NOT_YET_RELEASED = 3;
+  RELEASE_STATUS_CANCELLED = 4;
+  RELEASE_STATUS_HIATUS = 5;
+}
+
+// Directed relationship types linking canonical entries (critical for Anime sequel chains).
+enum RelationType {
+  RELATION_TYPE_UNSPECIFIED = 0;
+  RELATION_TYPE_PREQUEL = 1;
+  RELATION_TYPE_SEQUEL = 2;
+  RELATION_TYPE_SIDE_STORY = 3;
+  RELATION_TYPE_SPIN_OFF = 4;
+  RELATION_TYPE_ADAPTATION = 5;
+  RELATION_TYPE_PARENT = 6;
+  RELATION_TYPE_SUMMARY = 7;
+  RELATION_TYPE_ALTERNATIVE = 8;
+  RELATION_TYPE_COLLECTION = 9;
+}
+
+enum EpisodeKind {
+  EPISODE_KIND_UNSPECIFIED = 0;
+  EPISODE_KIND_REGULAR = 1;
+  EPISODE_KIND_SPECIAL = 2;
+  EPISODE_KIND_CREDIT = 3;
+  EPISODE_KIND_TRAILER = 4;
+  EPISODE_KIND_PARODY = 5;
+  EPISODE_KIND_OTHER = 6;
+}
+
+// Rich native canonical watch status stored in PostgreSQL per profile.
+enum WatchStatus {
+  WATCH_STATUS_UNSPECIFIED = 0;
+  WATCH_STATUS_WATCHING = 1;
+  WATCH_STATUS_REWATCHING = 2;
+  WATCH_STATUS_PAUSED = 3;
+  WATCH_STATUS_COMPLETED = 4;
+  WATCH_STATUS_PLAN_TO_WATCH = 5;
+  WATCH_STATUS_DROPPED = 6;
+}
+
+enum SyncRole {
+  SYNC_ROLE_UNSPECIFIED = 0;
+  SYNC_ROLE_BIDIRECTIONAL = 1;
+  SYNC_ROLE_PUSH_ONLY = 2;
+  SYNC_ROLE_PULL_ONLY = 3;
+}
+
+enum ConflictPolicy {
+  CONFLICT_POLICY_UNSPECIFIED = 0;
+  CONFLICT_POLICY_NON_REGRESSIVE_MERGE = 1;
+  CONFLICT_POLICY_PREFER_LOCAL = 2;
+  CONFLICT_POLICY_PREFER_REMOTE = 3;
+  CONFLICT_POLICY_MANUAL_REVIEW = 4;
+}
+
+enum HealthState {
+  HEALTH_STATE_UNSPECIFIED = 0;
+  HEALTH_STATE_HEALTHY = 1;
+  HEALTH_STATE_DEGRADED = 2;
+  HEALTH_STATE_UNHEALTHY = 3;
+}
+
+enum CircuitBreakerState {
+  CIRCUIT_BREAKER_STATE_UNSPECIFIED = 0;
+  CIRCUIT_BREAKER_STATE_CLOSED = 1;
+  CIRCUIT_BREAKER_STATE_HALF_OPEN = 2;
+  CIRCUIT_BREAKER_STATE_OPEN = 3;
+}
+
+enum DeliveryMode {
+  DELIVERY_MODE_UNSPECIFIED = 0;
+  DELIVERY_MODE_DIRECT_REDIRECT = 1;
+  DELIVERY_MODE_DIRECT_STREAM = 2;
+  DELIVERY_MODE_LOSSLESS_REMUX = 3;
+  DELIVERY_MODE_AUDIO_TRANSCODE = 4;
+  DELIVERY_MODE_VIDEO_TRANSCODE = 5;
+}
+
+enum HdrProfile {
+  HDR_PROFILE_UNSPECIFIED = 0;
+  HDR_PROFILE_SDR = 1;
+  HDR_PROFILE_HDR10 = 2;
+  HDR_PROFILE_HDR10_PLUS = 3;
+  HDR_PROFILE_DOLBY_VISION = 4;
+  HDR_PROFILE_HLG = 5;
+}
+
+enum HardwareAccelKind {
+  HARDWARE_ACCEL_KIND_UNSPECIFIED = 0;
+  HARDWARE_ACCEL_KIND_NONE = 1;
+  HARDWARE_ACCEL_KIND_QSV = 2;
+  HARDWARE_ACCEL_KIND_VAAPI = 3;
+  HARDWARE_ACCEL_KIND_NVENC = 4;
+}
+
+// External identifier with provenance metadata.
+message ExternalId {
+  string provider = 1;
+  MediaDomain domain = 2;
+  string value = 3;
+  float confidence = 4;
+  string source_plugin_id = 5;
+}
+
+// Canonical reference anchored on Suyori's immutable UUIDv7 internal identifier.
+message CanonicalRef {
+  string canonical_id = 1;
+  MediaDomain domain = 2;
+  repeated ExternalId external_ids = 3;
+}
+
+// Canonical episode identifier supporting both entry-based Anime and season/episode Shows.
+message EpisodeRef {
+  string canonical_episode_id = 1;
+  string canonical_media_id = 2;
+  EpisodeKind kind = 3;
+  optional uint32 season_number = 4;
+  uint32 episode_number = 5;
+  optional uint32 absolute_number = 6;
+  repeated ExternalId external_ids = 7;
+}
+
+message LocalizedText {
+  string language = 1;
+  string value = 2;
+}
+
+message Artwork {
+  string kind = 1;
+  string url = 2;
+  optional uint32 width = 3;
+  optional uint32 height = 4;
+  string language = 5;
+  string source_plugin_id = 6;
+}
+
+message ClientCapabilities {
+  string client_id = 1;
+  string platform = 2;
+  string player_engine = 3;
+  repeated string direct_containers = 4;
+  repeated string video_codecs = 5;
+  repeated string audio_codecs = 6;
+  repeated string subtitle_formats = 7;
+  repeated HdrProfile hdr_profiles = 8;
+  uint32 max_height = 9;
+  uint32 max_audio_channels = 10;
+  bool supports_embedded_fonts = 11;
+  bool supports_chapters = 12;
+  bool supports_direct_redirect = 13;
+}
+
+message FallbackDecision {
+  string step = 1;
+  string candidate_id = 2;
+  string outcome = 3;
+  string reason = 4;
+}
+
+message FallbackTrace {
+  string trace_id = 1;
+  DeliveryMode selected_mode = 2;
+  string selected_source_plugin_id = 3;
+  string transform_worker_plugin_id = 4;
+  repeated FallbackDecision decisions = 5;
+  google.protobuf.Timestamp evaluated_at = 6;
+}
+
+message PageRequest {
+  uint32 page_size = 1;
+  string page_token = 2;
+}
+
+message PageResponse {
+  string next_page_token = 1;
+  optional uint64 total_size = 2;
+}
