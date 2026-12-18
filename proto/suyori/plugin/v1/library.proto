@@ -44,6 +44,9 @@ message RemoteLibraryEntry {
   bool is_private = 11;
   repeated string custom_lists = 12;
   string remote_entry_id = 13;
+  bool clear_score = 14;
+  bool clear_notes = 15;
+  bool clear_custom_lists = 16;
 }
 
 message GetLibraryCapabilitiesRequest {}
@@ -78,12 +81,17 @@ message ListRemoteDeltaRequest {
   TrackerAuthContext auth = 1;
   suyori.common.v1.MediaDomain domain = 2;
   string since_cursor = 3;
+  string page_token = 4;
 }
 
 message ListRemoteDeltaResponse {
   repeated RemoteLibraryEntry upserted = 1;
   repeated suyori.common.v1.ExternalId deleted = 2;
   string next_cursor = 3;
+  // When true, `upserted` contains the provider's complete current snapshot for the domain
+  // so core computes remote deletions by diffing against the prior sync snapshot.
+  bool is_full_snapshot = 4;
+  string next_page_token = 5;
 }
 
 message UpsertRemoteEntriesRequest {

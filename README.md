@@ -1,5 +1,7 @@
 # Suyori Contracts
 
+> **Pre-release (`0.x`, unfrozen):** The `v1` Protobuf packages and JSON Schemas are actively evolving while Milestone 1 end-to-end verification is underway. Wire stability will be frozen when `v1.0.0` is tagged. Track progress on the [Suyori Roadmap](https://github.com/orgs/suyori-project/projects/1).
+
 Versioned Protobuf/ConnectRPC service definitions and Draft 2020-12 JSON Schemas for Suyori servers, clients, operators, and plugins.
 
 Dual-licensed under `MIT OR Apache-2.0` so third-party plugins and clients can adopt these contracts under any license.

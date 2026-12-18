@@ -177,6 +177,8 @@ message ClientCapabilities {
   bool supports_embedded_fonts = 11;
   bool supports_chapters = 12;
   bool supports_direct_redirect = 13;
+  bool supports_custom_headers = 14;
+  uint32 max_bit_depth = 15;
 }
 
 message FallbackDecision {

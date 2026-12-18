@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package suyori.api.v1;
 
+import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
 import "suyori/common/v1/types.proto";
 import "suyori/plugin/v1/metadata.proto";
@@ -28,6 +29,7 @@ message BeginLoginRequest {
   string plugin_id = 1;
   string redirect_uri = 2;
   string code_challenge = 3;
+  string code_challenge_method = 4;
 }
 
 message BeginLoginResponse {
@@ -78,12 +80,34 @@ message PollDeviceLoginResponse {
   optional UserAccount user = 3;
 }
 
+message RefreshSessionRequest {
+  string refresh_token = 1;
+}
+
+message RefreshSessionResponse {
+  SessionTokens tokens = 1;
+  UserAccount user = 2;
+}
+
+message LogoutRequest {}
+
+message LogoutResponse {}
+
+message GetCurrentUserRequest {}
+
+message GetCurrentUserResponse {
+  UserAccount user = 1;
+}
+
 service AuthService {
   rpc ListAuthProviders(ListAuthProvidersRequest) returns (ListAuthProvidersResponse);
   rpc BeginLogin(BeginLoginRequest) returns (BeginLoginResponse);
   rpc FinishLogin(FinishLoginRequest) returns (FinishLoginResponse);
   rpc BeginDeviceLogin(BeginDeviceLoginRequest) returns (BeginDeviceLoginResponse);
   rpc PollDeviceLogin(PollDeviceLoginRequest) returns (PollDeviceLoginResponse);
+  rpc RefreshSession(RefreshSessionRequest) returns (RefreshSessionResponse);
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+  rpc GetCurrentUser(GetCurrentUserRequest) returns (GetCurrentUserResponse);
 }
 
 // ---------------------------------------------------------------------------
@@ -236,6 +260,9 @@ message ListLibraryEntriesResponse {
   suyori.common.v1.PageResponse page = 2;
 }
 
+// Updates a library entry. When `update_mask` is set, only listed paths are modified
+// (allowing empty/unset fields such as `custom_lists`, `score_normalized`, `notes`,
+// `started_at`, or `completed_at` to be explicitly cleared).
 message UpdateLibraryEntryRequest {
   string profile_id = 1;
   string canonical_media_id = 2;
@@ -246,10 +273,23 @@ message UpdateLibraryEntryRequest {
   optional bool is_private = 7;
   repeated string custom_lists = 8;
   string idempotency_key = 9;
+  google.protobuf.FieldMask update_mask = 10;
+  optional uint32 progress_count = 11;
+  optional google.protobuf.Timestamp started_at = 12;
+  optional google.protobuf.Timestamp completed_at = 13;
 }
 
 message UpdateLibraryEntryResponse {
   LibraryEntry entry = 1;
+}
+
+message DeleteLibraryEntryRequest {
+  string profile_id = 1;
+  string canonical_media_id = 2;
+}
+
+message DeleteLibraryEntryResponse {
+  bool deleted = 1;
 }
 
 message MarkEpisodeWatchedRequest {
@@ -260,27 +300,58 @@ message MarkEpisodeWatchedRequest {
   optional double position_seconds = 5;
   optional double duration_seconds = 6;
   string idempotency_key = 7;
+  optional google.protobuf.Timestamp watched_at = 8;
 }
 
 message MarkEpisodeWatchedResponse {
   LibraryEntry entry = 1;
 }
 
+message ListSyncConflictsRequest {
+  string profile_id = 1;
+  suyori.common.v1.PageRequest page = 2;
+}
+
+message ListSyncConflictsResponse {
+  repeated SyncConflict conflicts = 1;
+  suyori.common.v1.PageResponse page = 2;
+}
+
 message ResolveSyncConflictRequest {
   string conflict_id = 1;
   suyori.common.v1.ConflictPolicy resolution = 2;
+  string profile_id = 3;
 }
 
 message ResolveSyncConflictResponse {
   LibraryEntry entry = 1;
 }
 
+message TriggerLibrarySyncRequest {
+  string profile_id = 1;
+  optional string plugin_id = 2;
+  bool pull_remote = 3;
+  bool push_local = 4;
+}
+
+message TriggerLibrarySyncResponse {
+  uint32 imported_entries = 1;
+  uint32 updated_entries = 2;
+  uint32 deleted_entries = 3;
+  uint32 pushed_entries = 4;
+  uint32 open_conflicts = 5;
+  google.protobuf.Timestamp synced_at = 6;
+}
+
 service LibraryService {
   rpc GetLibraryEntry(GetLibraryEntryRequest) returns (GetLibraryEntryResponse);
   rpc ListLibraryEntries(ListLibraryEntriesRequest) returns (ListLibraryEntriesResponse);
   rpc UpdateLibraryEntry(UpdateLibraryEntryRequest) returns (UpdateLibraryEntryResponse);
+  rpc DeleteLibraryEntry(DeleteLibraryEntryRequest) returns (DeleteLibraryEntryResponse);
   rpc MarkEpisodeWatched(MarkEpisodeWatchedRequest) returns (MarkEpisodeWatchedResponse);
+  rpc ListSyncConflicts(ListSyncConflictsRequest) returns (ListSyncConflictsResponse);
   rpc ResolveSyncConflict(ResolveSyncConflictRequest) returns (ResolveSyncConflictResponse);
+  rpc TriggerLibrarySync(TriggerLibrarySyncRequest) returns (TriggerLibrarySyncResponse);
 }
 
 message CanonicalMedia {
@@ -398,15 +469,40 @@ message ReportPlaybackProgressRequest {
   double duration_seconds = 5;
   bool paused = 6;
   string playback_session_id = 7;
+  string idempotency_key = 8;
+  optional google.protobuf.Timestamp recorded_at = 9;
 }
 
 message ReportPlaybackProgressResponse {
   bool auto_marked_watched = 1;
 }
 
+message FetchSubtitleRequest {
+  string profile_id = 1;
+  string source_plugin_id = 2;
+  string track_id = 3;
+}
+
+message FetchSubtitleResponse {
+  string format = 1;
+  string content_type = 2;
+  bytes payload = 3;
+}
+
+message StopPlaybackSessionRequest {
+  string profile_id = 1;
+  string playback_session_id = 2;
+}
+
+message StopPlaybackSessionResponse {
+  bool released = 1;
+}
+
 service PlaybackService {
   rpc ResolvePlayback(ResolvePlaybackRequest) returns (ResolvePlaybackResponse);
   rpc ReportPlaybackProgress(ReportPlaybackProgressRequest) returns (ReportPlaybackProgressResponse);
+  rpc FetchSubtitle(FetchSubtitleRequest) returns (FetchSubtitleResponse);
+  rpc StopPlaybackSession(StopPlaybackSessionRequest) returns (StopPlaybackSessionResponse);
 }
 
 message WatchTogetherRoom {

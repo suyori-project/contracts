@@ -90,6 +90,7 @@ message GetChaptersRequest {
   suyori.common.v1.CanonicalRef media = 1;
   optional suyori.common.v1.EpisodeRef episode = 2;
   string stream_url = 3;
+  map<string, string> required_headers = 4;
 }
 
 message GetChaptersResponse {
