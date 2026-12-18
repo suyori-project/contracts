@@ -33,16 +33,20 @@ def build_format_checker() -> jsonschema.FormatChecker:
 
     return checker
 
+
 EXAMPLE_SCHEMA_PAIRS = [
     ("config.example.yaml", "config.schema.json"),
     ("catalogs.example.yaml", "catalog-bundle.schema.json"),
     ("smart-views.example.yaml", "smart-view-bundle.schema.json"),
     ("shelves.example.yaml", "shelf-bundle.schema.json"),
     ("export-manifest.example.json", "export-manifest.schema.json"),
+    ("export-user-manifest.example.json", "export-manifest.schema.json"),
 ]
 
 
-def build_negative_cases(valid_config: dict[str, Any]) -> list[tuple[str, str, dict[str, Any]]]:
+def build_negative_cases(
+    valid_config: dict[str, Any], valid_manifest: dict[str, Any]
+) -> list[tuple[str, str, dict[str, Any]]]:
     bad_uri = copy.deepcopy(valid_config)
     bad_uri["server"]["otel_endpoint"] = "not a valid uri"
 
@@ -55,12 +59,55 @@ def build_negative_cases(valid_config: dict[str, Any]) -> list[tuple[str, str, d
     unknown_top = copy.deepcopy(valid_config)
     unknown_top["unexpected_field"] = True
 
-    return [
+    cases = [
         ("invalid otel_endpoint format", "config.schema.json", bad_uri),
         ("inline postgres dsn instead of file:// URI", "config.schema.json", inline_secret),
         ("invalid identity.provisioning_mode enum", "config.schema.json", bad_prov),
         ("additional top-level property rejected", "config.schema.json", unknown_top),
     ]
+
+    variant = valid_config["client_variants"][0]
+    for label, invalid in [
+        ("empty client match", {**variant, "match": {}}),
+        ("unknown client trait", {**variant, "match": {"engine": "mpv"}}),
+        ("blank platform", {**variant, "match": {"platform": "  "}}),
+        ("non-string player engine", {**variant, "match": {"player_engine": 42}}),
+        ("empty User-Agent match", {**variant, "match": {"user_agent_contains": ""}}),
+        ("missing client policy", {"id": "web", "match": {"platform": "web"}}),
+        ("invalid policy identifier", {**variant, "ranking_profile": "Bad ID"}),
+        ("inline policy", {**variant, "delivery_policy": {"allow_video_transcode": True}}),
+        ("client override of acquisition guard", {**variant, "cached_only": False}),
+    ]:
+        cases.append((label, "config.schema.json", {**valid_config, "client_variants": [invalid]}))
+
+    profile_id = next(iter(valid_config["profile_policy_overrides"]))
+    for label, overrides in [
+        ("invalid profile UUID", {"deadbeef": {"ranking_profile": "one"}}),
+        ("empty profile override", {profile_id: {}}),
+        ("unknown profile policy", {profile_id: {"role": "admin"}}),
+        ("invalid profile policy name", {profile_id: {"delivery_policy": ""}}),
+    ]:
+        bad_config = {**valid_config, "profile_policy_overrides": overrides}
+        cases.append((label, "config.schema.json", bad_config))
+
+    for threshold in (0, 101, 88.5):
+        bad_config = {**valid_config, "prewarm_threshold_percent": threshold}
+        cases.append((f"invalid prewarm threshold {threshold}", "config.schema.json", bad_config))
+
+    for label, change in [
+        ("unknown archive stream type", {"record_type": "login_sessions"}),
+        ("checksum is not SHA-256 hex", {"sha256": "1234"}),
+        ("negative stream count", {"record_count": -1}),
+        ("stream outside archive data directory", {"path": "data/../profiles.ndjson"}),
+    ]:
+        stream = {**valid_manifest["streams"][0], **change}
+        bad_manifest = {**valid_manifest, "streams": [stream]}
+        cases.append((label, "export-manifest.schema.json", bad_manifest))
+    with_secrets = {**valid_manifest, "includes_secrets": True}
+    cases.append(("archive contains secrets", "export-manifest.schema.json", with_secrets))
+    unknown_scope = {**valid_manifest, "scope": "household"}
+    cases.append(("invalid archive scope", "export-manifest.schema.json", unknown_scope))
+    return cases
 
 
 def main() -> int:
@@ -80,6 +127,7 @@ def main() -> int:
     format_checker = build_format_checker()
     ok = True
     valid_config: dict[str, Any] = {}
+    valid_manifest: dict[str, Any] = {}
 
     for example_name, schema_name in EXAMPLE_SCHEMA_PAIRS:
         example_path = EXAMPLES_DIR / example_name
@@ -87,6 +135,8 @@ def main() -> int:
         doc = json.loads(raw) if example_path.suffix == ".json" else yaml.safe_load(raw)
         if example_name == "config.example.yaml":
             valid_config = doc
+        if example_name == "export-manifest.example.json":
+            valid_manifest = doc
         validator = jsonschema.Draft202012Validator(
             loaded[schema_name],
             registry=registry,
@@ -102,7 +152,15 @@ def main() -> int:
         else:
             print(f"[example ok] {example_name} -> {schema_name}")
 
-    for label, schema_name, bad_doc in build_negative_cases(valid_config):
+    optional_keys = {"client_variants", "profile_policy_overrides", "prewarm_threshold_percent"}
+    legacy = {key: value for key, value in valid_config.items() if key not in optional_keys}
+    config_validator = jsonschema.Draft202012Validator(
+        loaded["config.schema.json"], registry=registry, format_checker=format_checker
+    )
+    config_validator.validate(legacy)
+    print("[example ok] config without optional playback overrides")
+
+    for label, schema_name, bad_doc in build_negative_cases(valid_config, valid_manifest):
         validator = jsonschema.Draft202012Validator(
             loaded[schema_name],
             registry=registry,
