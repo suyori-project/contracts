@@ -160,6 +160,25 @@ delivery_policies:
     preferred_hw_accel: [none]
     max_concurrent_transforms: 2
 
+profile_policy_overrides:
+  "019b2e80-7f00-7000-8000-000000000001":
+    ranking_profile: anime_archival
+    delivery_policy: direct_first_audio_fallback
+
+client_variants:
+  - id: smart_tv
+    match:
+      user_agent_contains: SmartTV
+    delivery_policy: direct_first_audio_fallback
+  - id: browser_safe
+    match:
+      platform: web
+      player_engine: html5
+    ranking_profile: anime_archival
+    delivery_policy: direct_first_audio_fallback
+
+prewarm_threshold_percent: 90
+
 presentation:
   catalog_files: ["./catalogs.example.yaml"]
   smart_view_files: ["./smart-views.example.yaml"]

@@ -145,6 +145,7 @@ message Profile {
   bool is_default = 4;
   PlaybackPreferences playback_preferences = 5;
   repeated TrackerLinkSummary tracker_links = 6;
+  optional suyori.common.v1.MediaDomain default_domain = 7;
 }
 
 message ListProfilesRequest {}
@@ -160,6 +161,30 @@ message CreateProfileRequest {
 message CreateProfileResponse {
   Profile profile = 1;
 }
+
+// Only the authenticated owner can update a profile. Absent fields stay
+// unchanged. A supplied preferences message replaces all playback preferences.
+message UpdateProfileRequest {
+  string profile_id = 1;
+  optional string name = 2;
+  // Atomically replace the caller's previous default. False is a no-op.
+  bool make_default = 3;
+  optional PlaybackPreferences playback_preferences = 4;
+  // MEDIA_DOMAIN_UNSPECIFIED clears the browsing default.
+  optional suyori.common.v1.MediaDomain default_domain = 5;
+}
+
+message UpdateProfileResponse {
+  Profile profile = 1;
+}
+
+// Delete only an owned, non-default profile. Return FAILED_PRECONDITION
+// for the last or default profile. Select another default before deleting.
+message DeleteProfileRequest {
+  string profile_id = 1;
+}
+
+message DeleteProfileResponse {}
 
 message UpdatePlaybackPreferencesRequest {
   string profile_id = 1;
@@ -203,6 +228,8 @@ message UnlinkProfileTrackerResponse {}
 service ProfileService {
   rpc ListProfiles(ListProfilesRequest) returns (ListProfilesResponse);
   rpc CreateProfile(CreateProfileRequest) returns (CreateProfileResponse);
+  rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse);
+  rpc DeleteProfile(DeleteProfileRequest) returns (DeleteProfileResponse);
   rpc UpdatePlaybackPreferences(UpdatePlaybackPreferencesRequest) returns (UpdatePlaybackPreferencesResponse);
   rpc StartProfileTrackerOAuth(StartProfileTrackerOAuthRequest) returns (StartProfileTrackerOAuthResponse);
   rpc CompleteProfileTrackerOAuth(CompleteProfileTrackerOAuthRequest) returns (CompleteProfileTrackerOAuthResponse);
@@ -441,6 +468,13 @@ message RankedStreamOption {
   suyori.plugin.v1.AvailabilityState availability = 5;
   suyori.common.v1.DeliveryMode predicted_mode = 6;
   uint64 size_bytes = 7;
+  // Candidate hints may be absent until a stream has been probed.
+  optional uint32 height = 8;
+  optional string video_codec = 9;
+  optional string audio_codec = 10;
+  optional suyori.common.v1.HdrProfile hdr_profile = 11;
+  optional uint32 audio_channels = 12;
+  optional bool dual_audio = 13;
 }
 
 message ResolvePlaybackRequest {
@@ -459,6 +493,12 @@ message ResolvePlaybackResponse {
   repeated suyori.plugin.v1.ChapterMark chapters = 5;
   optional suyori.plugin.v1.TrickplaySheet trickplay = 6;
   suyori.common.v1.FallbackTrace trace = 7;
+  // Shared session fonts supplement any per-track attachments.
+  repeated string font_urls = 8;
+  // Ranked choices including the active option. Use an opaque option_id
+  // as preferred_option_id to switch. fallback_options excludes the active one.
+  repeated RankedStreamOption alternative_options = 9;
+  string selected_option_id = 10;
 }
 
 message ReportPlaybackProgressRequest {
@@ -557,9 +597,109 @@ message LeaveWatchTogetherRoomRequest {
 
 message LeaveWatchTogetherRoomResponse {}
 
+message GetServerTimeRequest {}
+
+message GetServerTimeResponse {
+  // UTC sample taken immediately before sending the response. Estimate
+  // clock offset relative to the midpoint of the client's round trip.
+  google.protobuf.Timestamp server_time = 1;
+}
+
+enum WatchTogetherEventKind {
+  WATCH_TOGETHER_EVENT_KIND_UNSPECIFIED = 0;
+  WATCH_TOGETHER_EVENT_KIND_SNAPSHOT = 1;
+  WATCH_TOGETHER_EVENT_KIND_PLAY = 2;
+  WATCH_TOGETHER_EVENT_KIND_PAUSE = 3;
+  WATCH_TOGETHER_EVENT_KIND_SEEK = 4;
+  WATCH_TOGETHER_EVENT_KIND_RATE_CHANGE = 5;
+  WATCH_TOGETHER_EVENT_KIND_PARTICIPANTS_CHANGED = 6;
+  WATCH_TOGETHER_EVENT_KIND_ROOM_CLOSED = 7;
+}
+
+message WatchTogetherSyncEvent {
+  WatchTogetherEventKind kind = 1;
+  // Full authoritative state after the change. Project playback from
+  // state_timestamp at playback_rate only while playing.
+  WatchTogetherRoom room = 2;
+}
+
+// One ProtoJSON envelope per authenticated WebSocket text frame. The
+// caller must have joined the room with an owned profile. Clients send
+// only sync requests, subject to the same authorization and revision
+// checks as SyncWatchTogetherState. Servers send a snapshot on connect
+// and events thereafter. A stale expected_revision triggers a new snapshot.
+message WatchTogetherEnvelope {
+  oneof payload {
+    SyncWatchTogetherStateRequest sync = 1;
+    WatchTogetherSyncEvent event = 2;
+  }
+}
+
 service WatchTogetherService {
+  rpc GetServerTime(GetServerTimeRequest) returns (GetServerTimeResponse);
   rpc CreateWatchTogetherRoom(CreateWatchTogetherRoomRequest) returns (CreateWatchTogetherRoomResponse);
   rpc JoinWatchTogetherRoom(JoinWatchTogetherRoomRequest) returns (JoinWatchTogetherRoomResponse);
   rpc SyncWatchTogetherState(SyncWatchTogetherStateRequest) returns (SyncWatchTogetherStateResponse);
   rpc LeaveWatchTogetherRoom(LeaveWatchTogetherRoomRequest) returns (LeaveWatchTogetherRoomResponse);
+}
+
+// ---------------------------------------------------------------------------
+// DataPortabilityService
+// ---------------------------------------------------------------------------
+message ExportUserDataRequest {
+  // Omit for all profiles owned by the authenticated caller.
+  optional string profile_id = 1;
+}
+
+// Concatenate chunks in wire order to obtain one .tar.zst archive.
+// manifest.json follows schemas/v1/export-manifest.schema.json and records
+// the record count and SHA-256 of each uncompressed data/*.ndjson stream.
+// Never include credentials, session secrets or OAuth tokens.
+message ExportUserDataResponse {
+  bytes archive_chunk = 1;
+}
+
+enum ImportMergePolicy {
+  IMPORT_MERGE_POLICY_UNSPECIFIED = 0;
+  // Add missing records and leave existing records unchanged.
+  IMPORT_MERGE_POLICY_KEEP_EXISTING = 1;
+  // Replace matching records without deleting records absent from the archive.
+  IMPORT_MERGE_POLICY_PREFER_ARCHIVE = 2;
+  // Reject the entire import on any conflict. Identical records are no-ops.
+  IMPORT_MERGE_POLICY_FAIL_ON_CONFLICT = 3;
+}
+
+message ImportUserDataOptions {
+  // Optional destination for a single-profile archive. Otherwise restore
+  // profiles under the caller's account. Never trust archived owner IDs.
+  optional string profile_id = 1;
+  bool dry_run = 2;
+  // An explicit non-UNSPECIFIED policy is required.
+  ImportMergePolicy merge_policy = 3;
+}
+
+// Send options once as the first message, then one or more nonempty
+// chunks in archive order. Reject malformed streams before committing.
+message ImportUserDataRequest {
+  oneof payload {
+    ImportUserDataOptions options = 1;
+    bytes archive_chunk = 2;
+  }
+}
+
+message ImportUserDataResponse {
+  string archive_id = 1;
+  // A dry run reports the same projected counts without writing any data.
+  bool dry_run = 2;
+  uint64 inserted_records = 3;
+  uint64 updated_records = 4;
+  uint64 skipped_records = 5;
+}
+
+// Both methods require an authenticated caller and enforce profile
+// ownership. Validate the manifest, streams, checksums, record counts and
+// ownership before applying any changes. Replaying an import is idempotent.
+service DataPortabilityService {
+  rpc ExportUserData(ExportUserDataRequest) returns (stream ExportUserDataResponse);
+  rpc ImportUserData(stream ImportUserDataRequest) returns (ImportUserDataResponse);
 }
