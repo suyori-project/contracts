@@ -40,6 +40,7 @@ EXAMPLE_SCHEMA_PAIRS = [
     ("smart-views.example.yaml", "smart-view-bundle.schema.json"),
     ("shelves.example.yaml", "shelf-bundle.schema.json"),
     ("export-manifest.example.json", "export-manifest.schema.json"),
+    ("export-user-manifest.example.json", "export-manifest.schema.json"),
 ]
 
 
@@ -94,6 +95,7 @@ def build_negative_cases(
         cases.append((f"invalid prewarm threshold {threshold}", "config.schema.json", bad_config))
 
     for label, change in [
+        ("unknown archive stream type", {"record_type": "login_sessions"}),
         ("checksum is not SHA-256 hex", {"sha256": "1234"}),
         ("negative stream count", {"record_count": -1}),
         ("stream outside archive data directory", {"path": "data/../profiles.ndjson"}),
@@ -103,6 +105,8 @@ def build_negative_cases(
         cases.append((label, "export-manifest.schema.json", bad_manifest))
     with_secrets = {**valid_manifest, "includes_secrets": True}
     cases.append(("archive contains secrets", "export-manifest.schema.json", with_secrets))
+    unknown_scope = {**valid_manifest, "scope": "household"}
+    cases.append(("invalid archive scope", "export-manifest.schema.json", unknown_scope))
     return cases
 
 

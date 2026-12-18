@@ -647,7 +647,8 @@ service WatchTogetherService {
 // DataPortabilityService
 // ---------------------------------------------------------------------------
 message ExportUserDataRequest {
-  // Omit for all profiles owned by the authenticated caller.
+  // Set for scope "profile". Omit for scope "user", all profiles owned
+  // by the authenticated caller. Neither operation exports an entire instance.
   optional string profile_id = 1;
 }
 
@@ -697,8 +698,9 @@ message ImportUserDataResponse {
 }
 
 // Both methods require an authenticated caller and enforce profile
-// ownership. Validate the manifest, streams, checksums, record counts and
-// ownership before applying any changes. Replaying an import is idempotent.
+// ownership. Reject "instance" archives. Validate the manifest, streams,
+// checksums, record counts and ownership before applying any changes.
+// Replaying an import is idempotent.
 service DataPortabilityService {
   rpc ExportUserData(ExportUserDataRequest) returns (stream ExportUserDataResponse);
   rpc ImportUserData(stream ImportUserDataRequest) returns (ImportUserDataResponse);
