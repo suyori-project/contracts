@@ -127,6 +127,10 @@ message PlaybackPreferences {
   bool auto_skip_intro = 3;
   bool auto_skip_outro = 4;
   bool prefer_original_audio = 5;
+  // Only an authenticated owner may opt in to sharing this profile's playback
+  // with one eligible plugin. Missing or empty means off. Do not copy consent
+  // to a new profile or restore it from an import.
+  optional string presence_plugin_id = 6;
 }
 
 message TrackerLinkSummary {
@@ -146,6 +150,9 @@ message Profile {
   PlaybackPreferences playback_preferences = 5;
   repeated TrackerLinkSummary tracker_links = 6;
   optional suyori.common.v1.MediaDomain default_domain = 7;
+  // Configured presence plugins bound to this owned profile. Never include
+  // provider account identifiers or credentials. A choice is not consent.
+  repeated string available_presence_plugin_ids = 8;
 }
 
 message ListProfilesRequest {}
