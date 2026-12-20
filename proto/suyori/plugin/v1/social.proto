@@ -42,6 +42,11 @@ service NotificationsPluginService {
 message PresenceCapabilities {
   bool supports_playback_progress = 1;
   bool supports_party_state = 2;
+  // Suyori profile UUID authorized for this endpoint. Absent or empty means
+  // unbound. Core must match the profile and its explicit plugin selection
+  // before sharing playback. The plugin must independently enforce the
+  // binding on both UpdatePresence and ClearPresence.
+  optional string bound_profile_id = 3;
 }
 
 message GetPresenceCapabilitiesRequest {}
