@@ -120,11 +120,18 @@ message StartTrackerOAuthRequest {
 
 message StartTrackerOAuthResponse {
   string authorization_url = 1;
+  // Private per-flow data such as a PKCE verifier. Core protects non-empty
+  // values with the pending state, scoped to the owner, profile, provider
+  // and redirect URI. Never return this field to a client or log it.
+  bytes flow_context = 2;
 }
 
 message ExchangeTrackerOAuthRequest {
   string code = 1;
   string redirect_uri = 2;
+  // Echo the original opaque bytes only after consuming the matching,
+  // unexpired state. Providers requiring a context reject an empty value.
+  bytes flow_context = 3;
 }
 
 message ExchangeTrackerOAuthResponse {
@@ -133,6 +140,8 @@ message ExchangeTrackerOAuthResponse {
 
 message RefreshTrackerOAuthRequest {
   string refresh_token = 1;
+  // The original redirect URI for providers that require it on refresh.
+  string redirect_uri = 2;
 }
 
 message RefreshTrackerOAuthResponse {

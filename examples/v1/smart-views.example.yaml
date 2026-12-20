@@ -12,6 +12,13 @@ views:
         direction: desc
     limit: 25
 
+  - id: planned_movies
+    title: "Movies to Watch"
+    domain: movie
+    uses: [home, collection]
+    builtin: plan_to_watch
+    limit: 25
+
   - id: next_up_anime
     title: "Next Up"
     domain: anime

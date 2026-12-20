@@ -107,6 +107,10 @@ def build_negative_cases(
     cases.append(("archive contains secrets", "export-manifest.schema.json", with_secrets))
     unknown_scope = {**valid_manifest, "scope": "household"}
     cases.append(("invalid archive scope", "export-manifest.schema.json", unknown_scope))
+
+    views = yaml.safe_load((EXAMPLES_DIR / "smart-views.example.yaml").read_text())
+    views["views"][0]["builtin"] = "unknown_preset"
+    cases.append(("unknown SmartView preset", "smart-view-bundle.schema.json", views))
     return cases
 
 
@@ -159,6 +163,15 @@ def main() -> int:
     )
     config_validator.validate(legacy)
     print("[example ok] config without optional playback overrides")
+
+    views = yaml.safe_load((EXAMPLES_DIR / "smart-views.example.yaml").read_text())
+    smart_views = jsonschema.Draft202012Validator(
+        loaded["smart-view-bundle.schema.json"], registry=registry, format_checker=format_checker
+    )
+    for preset in ("continue_watching", "next_up", "missed_sequels", "sequels_missed", "plan_to_watch"):
+        views["views"][0]["builtin"] = preset
+        smart_views.validate(views)
+        print(f"[preset ok] {preset}")
 
     for label, schema_name, bad_doc in build_negative_cases(valid_config, valid_manifest):
         validator = jsonschema.Draft202012Validator(
