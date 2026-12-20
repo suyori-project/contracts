@@ -150,8 +150,17 @@ message Profile {
 
 message ListProfilesRequest {}
 
+// A configured library provider available for self-service OAuth linking.
+message TrackerProvider {
+  string plugin_id = 1;
+  string display_name = 2;
+  repeated suyori.common.v1.MediaDomain domains = 3;
+}
+
 message ListProfilesResponse {
   repeated Profile profiles = 1;
+  // Empty if linking is disabled. Existing links remain on each profile.
+  repeated TrackerProvider available_trackers = 2;
 }
 
 message CreateProfileRequest {
@@ -392,9 +401,18 @@ message GetMediaRequest {
   string canonical_media_id = 2;
 }
 
+// A persisted relation resolved to a navigable entry in the same domain.
+// Provider links without a canonical target remain in MediaMetadata.
+message CanonicalMediaRelation {
+  suyori.common.v1.RelationType relation_type = 1;
+  suyori.common.v1.CanonicalRef target = 2;
+  repeated suyori.common.v1.LocalizedText titles = 3;
+}
+
 message GetMediaResponse {
   CanonicalMedia media = 1;
   repeated suyori.plugin.v1.EpisodeMetadata episodes = 2;
+  repeated CanonicalMediaRelation relations = 3;
 }
 
 message SearchMediaRequest {

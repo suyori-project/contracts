@@ -49,6 +49,10 @@ message SearchByIdsRequest {
   optional suyori.common.v1.EpisodeRef episode = 2;
   bool include_season_packs = 3;
   uint32 max_results = 4;
+  // Optional canonical title supplied by Core after resolving the media.
+  // Only use it when no supported ID search exists. Preserve the domain
+  // and episode constraints and exclude unrelated results.
+  string search_title = 5;
 }
 
 message SearchByIdsResponse {
