@@ -296,11 +296,16 @@ message ListLibraryEntriesRequest {
   optional suyori.common.v1.MediaDomain domain = 2;
   repeated suyori.common.v1.WatchStatus statuses = 3;
   suyori.common.v1.PageRequest page = 4;
+  // Include canonical details for these entries without additional lookups.
+  bool include_media = 5;
 }
 
 message ListLibraryEntriesResponse {
   repeated LibraryEntry entries = 1;
   suyori.common.v1.PageResponse page = 2;
+  // When requested, one item per entry in the same order and owner scope.
+  // An older server may omit this projection.
+  repeated CanonicalMedia media = 3;
 }
 
 // Updates a library entry. When `update_mask` is set, only listed paths are modified
@@ -406,6 +411,27 @@ message CanonicalMedia {
 message GetMediaRequest {
   string profile_id = 1;
   string canonical_media_id = 2;
+  // Request a read-only file inventory under the profile's playback policy.
+  // Omit for ordinary detail views.
+  optional suyori.common.v1.ClientCapabilities file_client = 3;
+}
+
+// One observed file. Never expose a storage path, credential or stream URL.
+// Opening a file still requires an authorized ResolvePlayback request.
+message MediaFile {
+  // Opaque preferred_option_id for this media and optional episode.
+  string option_id = 1;
+  optional string canonical_episode_id = 2;
+  string container = 3;
+  uint64 size_bytes = 4;
+  optional google.protobuf.Timestamp modified_at = 5;
+}
+
+message MediaFileInventory {
+  // Ordered by Core's ranking for the requested client. List only files
+  // whose container and size are known without opening a playback session,
+  // acquiring media, updating progress or broadcasting presence.
+  repeated MediaFile files = 1;
 }
 
 // A persisted relation resolved to a navigable entry in the same domain.
@@ -420,6 +446,9 @@ message GetMediaResponse {
   CanonicalMedia media = 1;
   repeated suyori.plugin.v1.EpisodeMetadata episodes = 2;
   repeated CanonicalMediaRelation relations = 3;
+  // Absent if not requested or unsupported. A supported, empty inventory
+  // means there are no eligible files for this client.
+  optional MediaFileInventory file_inventory = 4;
 }
 
 message SearchMediaRequest {
