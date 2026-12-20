@@ -79,6 +79,13 @@ views:
     deduplicate_by: canonical_id
     limit: 30
 
+  - id: sequel_discovery
+    title: "New Seasons to Explore"
+    domain: show
+    uses: [home, discovery]
+    builtin: sequels_you_missed
+    limit: 20
+
   - id: ptw_finished_anime
     title: "Plan to Watch (Finished Airing)"
     domain: anime

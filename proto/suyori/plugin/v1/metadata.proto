@@ -24,9 +24,17 @@ message EpisodeMetadata {
   suyori.common.v1.EpisodeRef episode_ref = 1;
   repeated suyori.common.v1.LocalizedText titles = 2;
   repeated suyori.common.v1.LocalizedText synopses = 3;
+  // UTC premiere instant, including scheduled future episodes. Omit if
+  // unknown. Use midnight UTC for a provider supplying only a calendar date.
   optional google.protobuf.Timestamp aired_at = 4;
   optional uint32 runtime_seconds = 5;
   repeated suyori.common.v1.Artwork artwork = 6;
+  // Preferred episode still. Omit without an episode-specific image.
+  optional string still_url = 7;
+  // Omit when the provider has no filler classification.
+  optional bool is_filler = 8;
+  // Omit when the provider has no recap classification.
+  optional bool is_recap = 9;
 }
 
 message MediaMetadata {
@@ -48,6 +56,13 @@ message MediaMetadata {
   repeated suyori.common.v1.Artwork artwork = 16;
   repeated MediaRelation relations = 17;
   bool is_adult = 18;
+  // Preferred landscape artwork for this entry. Omit if unknown.
+  optional string backdrop_url = 19;
+  // One-based next episode number within the entry or airing season.
+  // Omit for movies or when the episode number is unknown.
+  optional uint32 next_airing_episode = 20;
+  // UTC instant of that airing. May be known without a number. Omit if unscheduled.
+  optional google.protobuf.Timestamp next_airing_at = 21;
 }
 
 message GetMetadataCapabilitiesRequest {}

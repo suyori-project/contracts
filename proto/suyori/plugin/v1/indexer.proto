@@ -28,6 +28,8 @@ message ReleaseCandidate {
   string indexer_name = 4;
   uint64 size_bytes = 5;
   optional google.protobuf.Timestamp published_at = 6;
+  // Canonical lowercase hexadecimal v1 hash or v2 multihash (1220 prefix).
+  // Empty if unavailable. Keep candidate_id for indexer payload lookups.
   string info_hash = 7;
   string payload_uri = 8;
   optional uint32 seeders = 9;
@@ -35,6 +37,36 @@ message ReleaseCandidate {
   optional uint32 grabs = 11;
   repeated string languages = 12;
   map<string, string> attributes = 13;
+  // Known spoken languages as normalized language tags. Empty if unknown.
+  repeated string audio_languages = 14;
+  // Known subtitle languages. Empty if unknown.
+  repeated string subtitle_languages = 15;
+  // Parsed release group. Omit when unattributed.
+  optional string release_group = 16;
+  // Normalized revision such as v2, v3, proper or repack. Omit for an unmarked release.
+  optional string revision_tag = 17;
+  // Dolby Vision base-layer compatibility. Omit without positive evidence.
+  optional suyori.common.v1.DolbyVisionProfile dolby_vision_profile = 18;
+  // Estimated bytes per episode. Omit if the size or pack episode count is unknown.
+  optional uint64 per_episode_size_bytes = 19;
+  // True for a season or episode range. False for a single item. Omit if unknown.
+  optional bool is_season_pack = 20;
+  // Unique configured indexer IDs contributing this release, in stable order.
+  // Empty before merging or when no indexer participated.
+  repeated string merged_indexer_ids = 21;
+  // Stable, protocol-scoped release fingerprint. Omit without a reliable
+  // identity. Never use a payload URL, credential or display title.
+  optional string content_identity = 22;
+  // Video sample bit depth, e.g. 10. Omit if unknown.
+  optional uint32 bit_depth = 23;
+  // Normalized source tier such as remux, bluray or web-dl. Omit if unknown.
+  optional string source_tier = 24;
+  // Estimated kilobits per second for one episode or film. Omit if unknown.
+  optional uint32 bitrate_kbps = 25;
+  // Normalized release traits such as cam, hardsub or dual_audio. Empty if unknown.
+  repeated string tags = 26;
+  // Candidate HDR metadata. Omit unless observed or explicitly signaled.
+  optional suyori.common.v1.HdrProfile hdr_profile = 27;
 }
 
 message GetIndexerCapabilitiesRequest {}

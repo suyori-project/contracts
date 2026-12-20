@@ -114,6 +114,40 @@ enum HdrProfile {
   HDR_PROFILE_HLG = 5;
 }
 
+// Compatibility of a Dolby Vision release with an HDR10-only client.
+enum DolbyVisionProfile {
+  // No reliable compatibility information. Do not assume an HDR10 base.
+  DOLBY_VISION_PROFILE_UNSPECIFIED = 0;
+  // Dolby Vision required (dv_only, e.g. profile 5).
+  DOLBY_VISION_PROFILE_DV_ONLY = 1;
+  // HDR10-compatible base layer (dv_hdr10, e.g. profile 8.1).
+  DOLBY_VISION_PROFILE_DV_HDR10 = 2;
+}
+
+// Only a READY result can carry a playable stream.
+enum CacheState {
+  // No observation. Never return this as the result of an acquisition.
+  CACHE_STATE_UNSPECIFIED = 0;
+  // Accepted and waiting to start.
+  CACHE_STATE_QUEUED = 1;
+  // The source is preparing the release.
+  CACHE_STATE_CACHING = 2;
+  // Available for playback.
+  CACHE_STATE_READY = 3;
+  // Terminal. Stop polling and release any remaining reservation.
+  CACHE_STATE_FAILED = 4;
+}
+
+// Safe to expose to the owner. Never include provider handles or URLs.
+message CacheProgress {
+  // Current source observation. An absent message means no observation.
+  CacheState state = 1;
+  // Integer from 0 to 100 inclusive. Omit when unknown.
+  optional uint32 progress_percent = 2;
+  // Positive minimum delay between polls for QUEUED or CACHING. Zero for terminal states.
+  uint32 retry_after_seconds = 3;
+}
+
 enum HardwareAccelKind {
   HARDWARE_ACCEL_KIND_UNSPECIFIED = 0;
   HARDWARE_ACCEL_KIND_NONE = 1;
