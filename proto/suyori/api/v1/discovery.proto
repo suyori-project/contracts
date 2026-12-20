@@ -1,0 +1,69 @@
+syntax = "proto3";
+
+package suyori.api.v1;
+
+import "google/protobuf/timestamp.proto";
+import "suyori/common/v1/types.proto";
+
+enum StreamSelectionMode {
+  // Read legacy profiles as AUTO_BEST. Do not change the mode on update.
+  STREAM_SELECTION_MODE_UNSPECIFIED = 0;
+  // Play the highest-ranked eligible option immediately.
+  STREAM_SELECTION_MODE_AUTO_BEST = 1;
+  // Show the ranked options before opening a session.
+  STREAM_SELECTION_MODE_ALWAYS_CHOOSE = 2;
+}
+
+// Observe eligible releases under the same policy as ResolvePlayback.
+message ListPlaybackOptionsRequest {
+  // Required. The authenticated caller must own this profile.
+  string profile_id = 1;
+  // Required canonical title, subject to profile access controls.
+  string canonical_media_id = 2;
+  // An episode of this title. Omit for title-level playback or the default episode.
+  optional string canonical_episode_id = 3;
+  // Required capabilities of the intended playback device.
+  suyori.common.v1.ClientCapabilities client = 4;
+  // Refresh discovery even if an eligible cached result exists. Still read-only.
+  bool bypass_discovery_cache = 5;
+}
+
+enum PlaybackFailureReason {
+  // Invalid in a report. Do not submit a raw player error.
+  PLAYBACK_FAILURE_REASON_UNSPECIFIED = 0;
+  // A connection or media transfer failed.
+  PLAYBACK_FAILURE_REASON_TRANSPORT = 1;
+  // The player could not decode the media.
+  PLAYBACK_FAILURE_REASON_DECODE = 2;
+  // The player cannot use the selected container or tracks.
+  PLAYBACK_FAILURE_REASON_UNSUPPORTED = 3;
+  // The player timed out opening or reading the stream.
+  PLAYBACK_FAILURE_REASON_TIMEOUT = 4;
+}
+
+// Core derives media, episode, client capabilities and failed option from the
+// owned session. A stale or already released session cannot trigger a retry.
+message ReportPlaybackFailureRequest {
+  // Required owner-scoped profile of the failed playback.
+  string profile_id = 1;
+  // Required primary_stream.session_id from the failed resolve.
+  string playback_session_id = 2;
+  // Required failure category observed by the player.
+  PlaybackFailureReason reason = 3;
+  // Earlier failures in this attempt. Core always excludes the active option too.
+  repeated string exclude_option_ids = 4;
+}
+
+// Authenticated, half-open UTC time window for Anime and Show episodes.
+message GetAiringScheduleRequest {
+  // Required inclusive start instant.
+  google.protobuf.Timestamp start_at = 1;
+  // Required exclusive end instant, later than start_at.
+  google.protobuf.Timestamp end_at = 2;
+  // Restrict to Anime or Show. Omit for both.
+  optional suyori.common.v1.MediaDomain domain = 3;
+  // Only an owned profile may supply a library overlay. Omit for none.
+  optional string profile_id = 4;
+  // Omit for the first page. Reuse the same filters with a returned cursor.
+  suyori.common.v1.PageRequest page = 5;
+}

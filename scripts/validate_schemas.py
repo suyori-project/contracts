@@ -66,6 +66,30 @@ def build_negative_cases(
         ("additional top-level property rejected", "config.schema.json", unknown_top),
     ]
 
+    profile = valid_config["ranking_profiles"]["anime_archival"]
+    for change in [
+        {"exclude_tags": ["dv_only", "dv_only"]},
+        {"exclude_tags": ["cam "]},
+        {"preferred_audio_languages": ["  "]},
+        {"preferred_subtitle_languages": ["en", "en"]},
+        {"preferred_groups": [""]},
+        {"blocked_groups": [" group"]},
+        {"min_episode_size_bytes": -1},
+        {"max_episode_size_bytes": 2**64},
+        {"min_bitrate_kbps": 0},
+        {"max_bitrate_kbps": 2**32},
+        {"discovery_cache_ttl_seconds": -1},
+        {"discovery_cache_ttl_seconds": 3601},
+        {"discovery_cache_ttl_seconds": 2.5},
+        {"indexer_budgets": {"Bad ID": {"timeout_ms": 500}}},
+        {"indexer_budgets": {"indexer_prowlarr": {}}},
+        {"indexer_budgets": {"indexer_prowlarr": {"timeout_ms": 99}}},
+        {"indexer_budgets": {"indexer_prowlarr": {"timeout_ms": 120001}}},
+        {"indexer_budgets": {"indexer_prowlarr": {"timeout_ms": 500, "enabled": True}}},
+    ]:
+        doc = {**valid_config, "ranking_profiles": {"anime_archival": {**profile, **change}}}
+        cases.append((f"invalid ranking setting {change}", "config.schema.json", doc))
+
     variant = valid_config["client_variants"][0]
     for label, invalid in [
         ("empty client match", {**variant, "match": {}}),
@@ -161,14 +185,27 @@ def main() -> int:
     config_validator = jsonschema.Draft202012Validator(
         loaded["config.schema.json"], registry=registry, format_checker=format_checker
     )
+    legacy["ranking_profiles"] = {"anime_archival": {"cached_only": True}}
     config_validator.validate(legacy)
     print("[example ok] config without optional playback overrides")
+
+    for seconds in (0, 3600):
+        profile = {"discovery_cache_ttl_seconds": seconds}
+        config_validator.validate({**legacy, "ranking_profiles": {"anime_archival": profile}})
+        print(f"[example ok] discovery cache lifetime {seconds}s")
 
     views = yaml.safe_load((EXAMPLES_DIR / "smart-views.example.yaml").read_text())
     smart_views = jsonschema.Draft202012Validator(
         loaded["smart-view-bundle.schema.json"], registry=registry, format_checker=format_checker
     )
-    for preset in ("continue_watching", "next_up", "missed_sequels", "sequels_missed", "plan_to_watch"):
+    for preset in (
+        "continue_watching",
+        "next_up",
+        "missed_sequels",
+        "sequels_missed",
+        "sequels_you_missed",
+        "plan_to_watch",
+    ):
         views["views"][0]["builtin"] = preset
         smart_views.validate(views)
         print(f"[preset ok] {preset}")

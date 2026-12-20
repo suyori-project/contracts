@@ -21,6 +21,9 @@ message SourceCapabilities {
   bool supports_byte_range_stream = 4;
   bool supports_uncached_acquisition = 5;
   bool supports_prewarm = 6;
+  // Supports idempotent, non-blocking ResolveStream acquisition and polling.
+  // Requires supports_uncached_acquisition. False preserves synchronous behavior.
+  bool supports_async_acquisition = 7;
 }
 
 message CandidateAvailability {
@@ -28,6 +31,9 @@ message CandidateAvailability {
   AvailabilityState state = 2;
   repeated string matched_file_names = 3;
   optional uint64 matched_file_size_bytes = 4;
+  // Optional availability hint only. Do not reserve a slot during a check
+  // or expose another user's progress.
+  optional suyori.common.v1.CacheProgress cache_progress = 5;
 }
 
 message MediaStreamDescriptor {
@@ -87,10 +93,25 @@ message ResolveStreamRequest {
   bool allow_uncached = 3;
   bool prefer_direct_redirect = 4;
   bytes raw_payload = 5;
+  // Opaque idempotency key for one asynchronous operation. Requires
+  // allow_uncached and both acquisition capabilities. Omit for synchronous
+  // resolution. Reuse on retry without allocating a second slot.
+  optional string acquisition_key = 6;
+  // Poll only with the original key, candidate and episode. Never recreate
+  // a missing or expired acquisition. Omit on the initiating request.
+  optional string acquisition_session_id = 7;
 }
 
 message ResolveStreamResponse {
+  // Set for synchronous resolution or READY only.
   MediaStreamDescriptor stream = 1;
+  // Required for asynchronous requests. FAILED is terminal.
+  optional suyori.common.v1.CacheProgress cache_progress = 2;
+  // Source-private handle required while QUEUED or CACHING. Cancel with
+  // ReleaseSourceSession. On READY the stream session assumes ownership.
+  optional string acquisition_session_id = 3;
+  // Required while pending. The source must reclaim the reservation by this instant.
+  optional google.protobuf.Timestamp acquisition_expires_at = 4;
 }
 
 message ReleaseSourceSessionRequest {

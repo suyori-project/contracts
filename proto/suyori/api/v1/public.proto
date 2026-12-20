@@ -4,6 +4,7 @@ package suyori.api.v1;
 
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
+import "suyori/api/v1/discovery.proto";
 import "suyori/common/v1/types.proto";
 import "suyori/plugin/v1/metadata.proto";
 import "suyori/plugin/v1/playback.proto";
@@ -131,6 +132,9 @@ message PlaybackPreferences {
   // with one eligible plugin. Missing or empty means off. Do not copy consent
   // to a new profile or restore it from an import.
   optional string presence_plugin_id = 6;
+  // Both profile update RPCs preserve this field when absent or UNSPECIFIED.
+  // Send AUTO_BEST to reset. New and legacy profiles default to AUTO_BEST.
+  optional StreamSelectionMode stream_selection_mode = 7;
 }
 
 message TrackerLinkSummary {
@@ -179,7 +183,8 @@ message CreateProfileResponse {
 }
 
 // Only the authenticated owner can update a profile. Absent fields stay
-// unchanged. A supplied preferences message replaces all playback preferences.
+// unchanged. Supplied preferences replace the previous settings except
+// when stream_selection_mode is absent or UNSPECIFIED.
 message UpdateProfileRequest {
   string profile_id = 1;
   optional string name = 2;
@@ -404,6 +409,8 @@ service LibraryService {
 
 message CanonicalMedia {
   suyori.common.v1.CanonicalRef ref = 1;
+  // Canonical title metadata including backdrop_url, next_airing_episode
+  // and next_airing_at. All projections use this same representation.
   suyori.plugin.v1.MediaMetadata metadata = 2;
   optional LibraryEntry profile_entry = 3;
 }
@@ -444,6 +451,8 @@ message CanonicalMediaRelation {
 
 message GetMediaResponse {
   CanonicalMedia media = 1;
+  // Canonical episodes include aired_at, still_url, is_filler and is_recap
+  // when known. Their episode_ref identifies this title's persisted episode.
   repeated suyori.plugin.v1.EpisodeMetadata episodes = 2;
   repeated CanonicalMediaRelation relations = 3;
   // Absent if not requested or unsupported. A supported, empty inventory
@@ -463,7 +472,24 @@ message SearchMediaResponse {
   suyori.common.v1.PageResponse page = 2;
 }
 
+message AiringScheduleEntry {
+  // Title in the requested domain. With a profile, profile_entry is present
+  // exactly for library members and contains status and progress. Omit it otherwise.
+  CanonicalMedia media = 1;
+  // A canonical episode of this title with a known aired_at in the window.
+  suyori.plugin.v1.EpisodeMetadata episode = 2;
+}
+
+message GetAiringScheduleResponse {
+  // Ascending by aired_at then canonical media and episode IDs. No movies.
+  repeated AiringScheduleEntry entries = 1;
+  // Empty next_page_token marks the end.
+  suyori.common.v1.PageResponse page = 2;
+}
+
 service MediaService {
+  // Fetch scheduled and recent airings, with an optional owned library overlay.
+  rpc GetAiringSchedule(GetAiringScheduleRequest) returns (GetAiringScheduleResponse);
   rpc GetMedia(GetMediaRequest) returns (GetMediaResponse);
   rpc SearchMedia(SearchMediaRequest) returns (SearchMediaResponse);
 }
@@ -515,6 +541,8 @@ service ViewService {
 // PlaybackService & WatchTogetherService
 // ---------------------------------------------------------------------------
 message RankedStreamOption {
+  // Opaque, source-specific choice stable across discovery and resolution
+  // of the same release. Never a session, URL or authorization credential.
   string option_id = 1;
   string release_title = 2;
   int32 total_score = 3;
@@ -529,6 +557,46 @@ message RankedStreamOption {
   optional suyori.common.v1.HdrProfile hdr_profile = 11;
   optional uint32 audio_channels = 12;
   optional bool dual_audio = 13;
+  // Known spoken languages as normalized language tags. Empty if unknown.
+  repeated string audio_languages = 14;
+  // Known subtitle languages. Empty if unknown.
+  repeated string subtitle_languages = 15;
+  // Parsed release group. Omit when unattributed.
+  optional string release_group = 16;
+  // Normalized revision such as v2, v3, proper or repack. Omit for an unmarked release.
+  optional string revision_tag = 17;
+  // Dolby Vision base-layer compatibility. Omit without positive evidence.
+  optional suyori.common.v1.DolbyVisionProfile dolby_vision_profile = 18;
+  // Estimated bytes per episode. Omit if the size or pack episode count is unknown.
+  optional uint64 per_episode_size_bytes = 19;
+  // True for a season or episode range. False for a single item. Omit if unknown.
+  optional bool is_season_pack = 20;
+  // Unique configured indexer IDs contributing this release, in stable order.
+  // Empty before merging or when no indexer participated.
+  repeated string merged_indexer_ids = 21;
+  // Stable, protocol-scoped release fingerprint. Omit without a reliable
+  // identity. Never use a payload URL, credential or display title.
+  optional string content_identity = 22;
+  // Video sample bit depth, e.g. 10. Omit if unknown.
+  optional uint32 bit_depth = 23;
+  // Normalized source tier such as remux, bluray or web-dl. Omit if unknown.
+  optional string source_tier = 24;
+  // Estimated kilobits per second for one episode or film. Omit if unknown.
+  optional uint32 bitrate_kbps = 25;
+  // Normalized release traits such as cam, hardsub or dual_audio. Empty if unknown.
+  repeated string tags = 26;
+  // Optional read-only state of this profile's acquisition, never a poll handle.
+  optional suyori.common.v1.CacheProgress cache_progress = 27;
+  // True only if the profile and source both permit asynchronous acquisition.
+  bool acquisition_allowed = 28;
+}
+
+message ListPlaybackOptionsResponse {
+  // Eligible choices in descending preference order, with display and filter
+  // metadata. Empty means no eligible choices. No live sessions or stream URLs.
+  repeated RankedStreamOption options = 1;
+  // Sanitized ranking and rejection decisions. Omit when unavailable.
+  optional suyori.common.v1.FallbackTrace trace = 2;
 }
 
 message ResolvePlaybackRequest {
@@ -537,6 +605,17 @@ message ResolvePlaybackRequest {
   optional string canonical_episode_id = 3;
   suyori.common.v1.ClientCapabilities client = 4;
   optional string preferred_option_id = 5;
+  // Exclude these choices even after a discovery refresh. A preferred
+  // option cannot also be excluded. Empty starts a new attempt.
+  repeated string exclude_option_ids = 6;
+  // Read fresh discovery data. Never relax profile or acquisition policies.
+  bool bypass_discovery_cache = 7;
+  // Explicitly request Cache & Play for preferred_option_id. The default
+  // preserves synchronous resolution. A cached-only profile cannot opt in.
+  bool acquire_uncached = 8;
+  // Poll a prior Cache & Play request with the original profile, title,
+  // episode, option and client. Never start a second acquisition on poll.
+  optional string acquisition_session_id = 9;
 }
 
 message ResolvePlaybackResponse {
@@ -553,6 +632,14 @@ message ResolvePlaybackResponse {
   // as preferred_option_id to switch. fallback_options excludes the active one.
   repeated RankedStreamOption alternative_options = 9;
   string selected_option_id = 10;
+  // Omit for ordinary playback. QUEUED and CACHING return no primary_stream.
+  // READY includes the playable stream. FAILED terminates the reservation.
+  optional suyori.common.v1.CacheProgress cache_progress = 11;
+  // Opaque owner-bound poll handle for pending acquisitions only. Use this
+  // as playback_session_id in StopPlaybackSession to cancel early.
+  optional string acquisition_session_id = 12;
+  // Required while pending. The server reaps abandoned reservations at this instant.
+  optional google.protobuf.Timestamp acquisition_expires_at = 13;
 }
 
 message ReportPlaybackProgressRequest {
@@ -592,7 +679,19 @@ message StopPlaybackSessionResponse {
   bool released = 1;
 }
 
+message ReportPlaybackFailureResponse {
+  // Replacement session for the next compatible choice. If none remain,
+  // release the failed session and return FAILED_PRECONDITION.
+  ResolvePlaybackResponse playback = 1;
+}
+
 service PlaybackService {
+  // Rank without opening source or transform sessions, acquiring media,
+  // broadcasting presence or modifying watch progress.
+  rpc ListPlaybackOptions(ListPlaybackOptionsRequest) returns (ListPlaybackOptionsResponse);
+  // Release a failed session, trace the reason and resolve the next choice
+  // with its original client capabilities and cumulative exclusions.
+  rpc ReportPlaybackFailure(ReportPlaybackFailureRequest) returns (ReportPlaybackFailureResponse);
   rpc ResolvePlayback(ResolvePlaybackRequest) returns (ResolvePlaybackResponse);
   rpc ReportPlaybackProgress(ReportPlaybackProgressRequest) returns (ReportPlaybackProgressResponse);
   rpc FetchSubtitle(FetchSubtitleRequest) returns (FetchSubtitleResponse);

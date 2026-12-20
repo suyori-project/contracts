@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package suyori.plugin.v1;
 
+import "google/protobuf/timestamp.proto";
 import "suyori/common/v1/types.proto";
 import "suyori/plugin/v1/source.proto";
 
@@ -25,8 +26,11 @@ message SearchSubtitlesRequest {
   suyori.common.v1.CanonicalRef media = 1;
   optional suyori.common.v1.EpisodeRef episode = 2;
   repeated string languages = 3;
+  // OpenSubtitles moviehash for the selected file. Empty if unknown.
   string file_hash = 4;
   string release_title = 5;
+  // Optional base filename for matching. Never include a directory or URL.
+  optional string file_name = 6;
 }
 
 message SearchSubtitlesResponse {
@@ -130,6 +134,10 @@ message TransformCapabilities {
   bool preserves_hdr_metadata = 6;
   uint32 max_concurrent_sessions = 7;
   uint32 active_sessions = 8;
+  // Supports bounded, stateless inspection of authorized media.
+  bool supports_probe_media = 9;
+  // Supports standalone session-scoped preview generation.
+  bool supports_generate_trickplay = 10;
 }
 
 message TransformPolicyLimits {
@@ -182,6 +190,97 @@ message StartTransformSessionResponse {
   optional MediaStreamDescriptor output_stream = 8;
 }
 
+message ProbeMediaRequest {
+  // Authorized, range-readable input. The worker must bound bytes and wall
+  // time, validate the origin and keep input URLs and headers confidential.
+  MediaStreamDescriptor source_stream = 1;
+}
+
+// A real input stream identified by its absolute zero-based container index.
+// Omit optional fields when the corresponding metadata is unavailable.
+message ProbedAudioTrack {
+  // Index in the original container, including non-audio streams.
+  uint32 stream_index = 1;
+  // Normalized audio codec name.
+  string codec = 2;
+  // Positive channel count.
+  optional uint32 channels = 3;
+  // Language tag from the track.
+  optional string language = 4;
+  // Display title from the track.
+  optional string title = 5;
+  // Declared default disposition.
+  bool is_default = 6;
+}
+
+// An embedded subtitle stream. This is metadata, never a download handle.
+message ProbedSubtitleTrack {
+  // Absolute zero-based stream index in the original container.
+  uint32 stream_index = 1;
+  // Normalized subtitle codec name.
+  string codec = 2;
+  // Language tag, omitted if unknown.
+  optional string language = 3;
+  // Display title, omitted if absent.
+  optional string title = 4;
+  // Declared forced disposition.
+  bool forced = 5;
+  // Declared default disposition.
+  bool is_default = 6;
+  // Declared hearing-impaired disposition.
+  bool hearing_impaired = 7;
+}
+
+// Observations of the selected file. Exclude cover art from primary video.
+// Omit unknown properties. No URL, credentials or source session identifiers.
+message ProbeMediaResponse {
+  // Normalized container name detected by the probe.
+  string container = 1;
+  // Positive presentation duration, if available.
+  optional double duration_seconds = 2;
+  // Primary video codec.
+  optional string video_codec = 3;
+  // Video width in pixels.
+  optional uint32 width = 4;
+  // Video height in pixels.
+  optional uint32 height = 5;
+  // Video bits per sample.
+  optional uint32 bit_depth = 6;
+  // Signaled dynamic range. Do not infer SDR from missing metadata.
+  optional suyori.common.v1.HdrProfile hdr_profile = 7;
+  // Dolby Vision base-layer compatibility when known.
+  optional suyori.common.v1.DolbyVisionProfile dolby_vision_profile = 8;
+  // Audio tracks in input order, empty when none are present.
+  repeated ProbedAudioTrack audio_tracks = 9;
+  // Subtitle tracks in input order, empty when none are present.
+  repeated ProbedSubtitleTrack subtitle_tracks = 10;
+  // Number of embedded attachments of all kinds, including fonts.
+  uint32 attachment_count = 11;
+  // Number of recognized font attachments.
+  uint32 embedded_font_count = 12;
+}
+
+message GenerateTrickplayRequest {
+  // Authorized video input, subject to the same origin checks as a transform.
+  MediaStreamDescriptor source_stream = 1;
+  // Requested positive seconds between thumbnails. Omit for the worker default.
+  optional uint32 interval_seconds = 2;
+  // Requested positive tile width in pixels. Omit for the worker default.
+  optional uint32 tile_width = 3;
+  // Requested positive tile height in pixels. Omit for the worker default.
+  optional uint32 tile_height = 4;
+}
+
+message GenerateTrickplayResponse {
+  // Revocable preview lease. Bind it to the authenticated playback session
+  // and release via StopTransformSession on stop or failover.
+  string transform_session_id = 1;
+  // Effective layout and ready WebVTT and JPEG URLs, scoped to this lease.
+  TrickplaySheet trickplay = 2;
+  // Required lease deadline, never later than a known source expiry.
+  google.protobuf.Timestamp expires_at = 3;
+}
+
 message StopTransformSessionRequest {
   string transform_session_id = 1;
 }
@@ -189,6 +288,10 @@ message StopTransformSessionRequest {
 message StopTransformSessionResponse {}
 
 service PlaybackTransformPluginService {
+  // Inspect the selected input without creating a transform session.
+  rpc ProbeMedia(ProbeMediaRequest) returns (ProbeMediaResponse);
+  // Generate playable previews without changing the main delivery mode.
+  rpc GenerateTrickplay(GenerateTrickplayRequest) returns (GenerateTrickplayResponse);
   rpc GetTransformCapabilities(GetTransformCapabilitiesRequest) returns (GetTransformCapabilitiesResponse);
   rpc PlanTransform(PlanTransformRequest) returns (PlanTransformResponse);
   rpc StartTransformSession(StartTransformSessionRequest) returns (StartTransformSessionResponse);

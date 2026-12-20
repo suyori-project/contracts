@@ -131,6 +131,19 @@ library_sync:
 ranking_profiles:
   anime_archival:
     cached_only: true
+    exclude_tags: [cam, ts, hardsub, dv_only]
+    preferred_audio_languages: [ja, en]
+    preferred_subtitle_languages: [en, en-US]
+    preferred_groups: [Example]
+    blocked_groups: []
+    min_episode_size_bytes: 10485760
+    max_episode_size_bytes: 10737418240
+    min_bitrate_kbps: 500
+    max_bitrate_kbps: 80000
+    discovery_cache_ttl_seconds: 180
+    indexer_budgets:
+      indexer_prowlarr:
+        timeout_ms: 2500
     allowed_protocols: [storage_path, http_direct, usenet_nzb, bittorrent]
     signal_weights:
       verified_hash: 5000
