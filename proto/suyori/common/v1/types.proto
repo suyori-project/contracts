@@ -178,7 +178,8 @@ message EpisodeRef {
   string canonical_media_id = 2;
   EpisodeKind kind = 3;
   optional uint32 season_number = 4;
-  uint32 episode_number = 5;
+  // Explicit presence distinguishes Episode 0 (specials/prologues) from unset.
+  optional uint32 episode_number = 5;
   optional uint32 absolute_number = 6;
   repeated ExternalId external_ids = 7;
 }

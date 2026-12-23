@@ -118,6 +118,47 @@ def build_negative_cases(
         bad_config = {**valid_config, "prewarm_threshold_percent": threshold}
         cases.append((f"invalid prewarm threshold {threshold}", "config.schema.json", bad_config))
 
+    bad_rank_key = {**valid_config, "ranking_profiles": {"Bad Profile": profile}}
+    bad_deliv_key = {
+        **valid_config,
+        "delivery_policies": {
+            "Bad Policy": valid_config["delivery_policies"]["direct_first_hw_fallback"]
+        },
+    }
+    bad_role_key = copy.deepcopy(valid_config)
+    bad_role_key["identity"]["rbac"]["roles"]["Bad Role"] = {"ops_read": False}
+    bad_group_key = copy.deepcopy(valid_config)
+    bad_group_key["identity"]["rbac"]["group_mappings"][""] = ["member"]
+    bad_secret_key = copy.deepcopy(valid_config)
+    bad_secret_key["plugins"][0]["secret_files"][""] = "file:///run/secrets/a"
+    bad_fallback_key = copy.deepcopy(valid_config)
+    bad_fallback_key["library_sync"]["trackers"][0]["status_fallback_map"] = {
+        "on_hold": "paused"
+    }
+    bad_bitrate = copy.deepcopy(valid_config)
+    bad_bitrate["delivery_policies"]["direct_first_hw_fallback"]["max_video_bitrate_kbps"] = 0
+    dup_proto = {
+        **valid_config,
+        "ranking_profiles": {
+            "anime_archival": {**profile, "allowed_protocols": ["http_direct", "http_direct"]}
+        },
+    }
+    empty_endpoint = copy.deepcopy(valid_config)
+    empty_endpoint["infrastructure"]["event_bus"]["endpoint"] = ""
+    cases.extend(
+        [
+            ("invalid ranking_profiles key", "config.schema.json", bad_rank_key),
+            ("invalid delivery_policies key", "config.schema.json", bad_deliv_key),
+            ("invalid identity.rbac.roles key", "config.schema.json", bad_role_key),
+            ("empty group_mappings key", "config.schema.json", bad_group_key),
+            ("empty plugin secret_files key", "config.schema.json", bad_secret_key),
+            ("invalid status_fallback_map key", "config.schema.json", bad_fallback_key),
+            ("zero delivery max_video_bitrate_kbps", "config.schema.json", bad_bitrate),
+            ("duplicate allowed_protocols", "config.schema.json", dup_proto),
+            ("empty infra backend endpoint", "config.schema.json", empty_endpoint),
+        ]
+    )
+
     for label, change in [
         ("unknown archive stream type", {"record_type": "login_sessions"}),
         ("checksum is not SHA-256 hex", {"sha256": "1234"}),
@@ -135,6 +176,31 @@ def build_negative_cases(
     views = yaml.safe_load((EXAMPLES_DIR / "smart-views.example.yaml").read_text())
     views["views"][0]["builtin"] = "unknown_preset"
     cases.append(("unknown SmartView preset", "smart-view-bundle.schema.json", views))
+
+    bad_prefs_presence = {
+        "profile_id": "019b2e80-7f00-7000-8000-000000000001",
+        "preferred_audio_languages": ["ja"],
+        "preferred_subtitle_languages": ["en"],
+        "auto_skip_intro": True,
+        "auto_skip_outro": False,
+        "prefer_original_audio": True,
+        "presence_plugin_id": "presence_discord",
+    }
+    bad_prefs_mode = {
+        "profile_id": "019b2e80-7f00-7000-8000-000000000001",
+        "preferred_audio_languages": ["ja"],
+        "preferred_subtitle_languages": ["en"],
+        "auto_skip_intro": True,
+        "auto_skip_outro": False,
+        "prefer_original_audio": True,
+        "stream_selection_mode": "manual",
+    }
+    cases.extend(
+        [
+            ("presence consent forbidden in export preferences", "export-record.schema.json", bad_prefs_presence),
+            ("invalid stream_selection_mode in export preferences", "export-record.schema.json", bad_prefs_mode),
+        ]
+    )
     return cases
 
 
@@ -209,6 +275,21 @@ def main() -> int:
         views["views"][0]["builtin"] = preset
         smart_views.validate(views)
         print(f"[preset ok] {preset}")
+
+    record_validator = jsonschema.Draft202012Validator(
+        loaded["export-record.schema.json"], registry=registry, format_checker=format_checker
+    )
+    ndjson_lines = [
+        line
+        for line in (EXAMPLES_DIR / "export-records.example.ndjson")
+        .read_text(encoding="utf-8")
+        .splitlines()
+        if line.strip()
+    ]
+    assert len(ndjson_lines) == 7, f"expected 7 NDJSON record shapes, got {len(ndjson_lines)}"
+    for idx, line in enumerate(ndjson_lines, start=1):
+        record_validator.validate(json.loads(line))
+    print(f"[example ok] export-records.example.ndjson ({len(ndjson_lines)} records) -> export-record.schema.json")
 
     for label, schema_name, bad_doc in build_negative_cases(valid_config, valid_manifest):
         validator = jsonschema.Draft202012Validator(
