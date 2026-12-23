@@ -9,6 +9,8 @@ on:
 jobs:
   contracts:
     uses: suyori-project/.github/.github/workflows/reusable-contracts.yml@main
+    with:
+      enforce_breaking: true
 
   hygiene:
     uses: suyori-project/.github/.github/workflows/reusable-public-hygiene.yml@main
