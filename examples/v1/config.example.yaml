@@ -17,6 +17,20 @@ security:
   token_encryption_key_file: "file:///run/secrets/security/kek"
   session_signing_key_file: "file:///run/secrets/security/session-key"
 
+media_relay:
+  public_base_url: "https://media.example.org/media"
+  internal_base_url: "http://media-relay.suyori.svc:8081/media"
+  control_listen: "0.0.0.0:9091"
+  control_endpoint: "http://suyori-core.suyori.svc:9091"
+  control_auth_token_file: "file:///run/secrets/media-relay/control-token"
+  ticket_ttl_seconds: 900
+  ticket_signing_key_file: "file:///run/secrets/media-relay/ticket-signing-key"
+  revocation:
+    heartbeat_seconds: 15
+    staleness_window_seconds: 60
+    replay_buffer_size: 4096
+    fail_closed: true
+
 infrastructure:
   event_bus:
     backend: postgres
@@ -116,6 +130,7 @@ metadata:
       titles: [metadata_anilist, metadata_anidb]
       synopses: [metadata_anilist, metadata_anidb]
       episodes: [metadata_anidb, metadata_anilist]
+      numbering: [metadata_anidb, metadata_anilist]
       relations: [metadata_anilist, metadata_anidb]
       artwork: [metadata_anilist]
 
@@ -151,7 +166,6 @@ ranking_profiles:
 
 delivery_policies:
   direct_first_hw_fallback:
-    prefer_direct_redirect: true
     allow_lossless_remux: true
     allow_audio_transcode: true
     allow_video_transcode: true
@@ -162,8 +176,9 @@ delivery_policies:
     preferred_hw_accel: [vaapi, qsv, nvenc]
     max_concurrent_transforms: 2
     max_video_bitrate_kbps: 20000
+    max_failover_attempts: 3
+    resolution_deadline_ms: 15000
   direct_first_audio_fallback:
-    prefer_direct_redirect: true
     allow_lossless_remux: true
     allow_audio_transcode: true
     allow_video_transcode: false
@@ -173,6 +188,8 @@ delivery_policies:
     preserve_hdr_metadata: true
     preferred_hw_accel: [none]
     max_concurrent_transforms: 2
+    max_failover_attempts: 3
+    resolution_deadline_ms: 15000
 
 profile_policy_overrides:
   "019b2e80-7f00-7000-8000-000000000001":

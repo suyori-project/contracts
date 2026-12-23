@@ -98,7 +98,8 @@ enum CircuitBreakerState {
 
 enum DeliveryMode {
   DELIVERY_MODE_UNSPECIFIED = 0;
-  DELIVERY_MODE_DIRECT_REDIRECT = 1;
+  // Deprecated: Core exclusively emits DELIVERY_MODE_DIRECT_STREAM via /media/ relay.
+  DELIVERY_MODE_DIRECT_REDIRECT = 1 [deprecated = true];
   DELIVERY_MODE_DIRECT_STREAM = 2;
   DELIVERY_MODE_LOSSLESS_REMUX = 3;
   DELIVERY_MODE_AUDIO_TRANSCODE = 4;
@@ -157,12 +158,18 @@ enum HardwareAccelKind {
 }
 
 // External identifier with provenance metadata.
+// Plugins must emit canonicalized, normalized values (trimmed, provider-canonical
+// casing and formatting) so Core can index and match IDs without provider-specific
+// normalization tables.
 message ExternalId {
   string provider = 1;
   MediaDomain domain = 2;
   string value = 3;
   float confidence = 4;
   string source_plugin_id = 5;
+  // When true on an EpisodeRef external ID, `value` uniquely identifies the episode
+  // across the entire provider namespace rather than only within its parent media entry.
+  bool globally_unique_episode_id = 6;
 }
 
 // Canonical reference anchored on Suyori's immutable UUIDv7 internal identifier.
@@ -211,9 +218,21 @@ message ClientCapabilities {
   uint32 max_audio_channels = 10;
   bool supports_embedded_fonts = 11;
   bool supports_chapters = 12;
-  bool supports_direct_redirect = 13;
+  // Deprecated: clients receive server-mediated /media/ URLs via
+  // DELIVERY_MODE_DIRECT_STREAM instead of direct upstream redirects.
+  bool supports_direct_redirect = 13 [deprecated = true];
   bool supports_custom_headers = 14;
   uint32 max_bit_depth = 15;
+  // Client supports WebGPU rendering and WGSL shader pipelines.
+  bool supports_webgpu = 16;
+  // Video codecs decodable client-side via supplemental decoders (e.g. lazy WASM/WGSL).
+  repeated string supplemental_video_codecs = 17;
+  // Audio codecs decodable client-side via supplemental decoders (e.g. lazy WASM).
+  repeated string supplemental_audio_codecs = 18;
+  // Client-side subtitle rendering engines available (e.g. "jassub", "libass", "pgs", "webvtt").
+  repeated string supported_subtitle_renderers = 19;
+  // Client can tone-map HDR/Dolby Vision streams to SDR in real time.
+  bool supports_tone_mapping = 20;
 }
 
 message FallbackDecision {

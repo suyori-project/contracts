@@ -159,6 +159,45 @@ def build_negative_cases(
         ]
     )
 
+    relay = valid_config["media_relay"]
+    rev = relay["revocation"]
+    for label, override in [
+        ("media_relay missing ticket_signing_key_file", {k: v for k, v in relay.items() if k != "ticket_signing_key_file"}),
+        ("media_relay missing control_endpoint", {k: v for k, v in relay.items() if k != "control_endpoint"}),
+        ("media_relay inline ticket_signing_key_file", {**relay, "ticket_signing_key_file": "inline-secret"}),
+        ("media_relay inline control_auth_token_file", {**relay, "control_auth_token_file": "inline-token"}),
+        ("media_relay protocol-relative public_base_url", {**relay, "public_base_url": "//evil.example.org/media"}),
+        ("media_relay unsupported public_base_url scheme", {**relay, "public_base_url": "ftp://media.example.org/media"}),
+        ("media_relay relative internal_base_url", {**relay, "internal_base_url": "/media"}),
+        ("media_relay invalid control_endpoint scheme", {**relay, "control_endpoint": "suyori-core:9091"}),
+        ("media_relay ticket_ttl_seconds below minimum", {**relay, "ticket_ttl_seconds": 4}),
+        ("media_relay ticket_ttl_seconds above maximum", {**relay, "ticket_ttl_seconds": 86401}),
+        ("media_relay revocation heartbeat_seconds zero", {**relay, "revocation": {**rev, "heartbeat_seconds": 0}}),
+        ("media_relay revocation staleness_window_seconds below minimum", {**relay, "revocation": {**rev, "staleness_window_seconds": 4}}),
+        ("media_relay revocation replay_buffer_size below minimum", {**relay, "revocation": {**rev, "replay_buffer_size": 32}}),
+        ("media_relay additional property rejected", {**relay, "unexpected": True}),
+        ("media_relay.revocation additional property rejected", {**relay, "revocation": {**rev, "unexpected": True}}),
+    ]:
+        cases.append((label, "config.schema.json", {**valid_config, "media_relay": override}))
+
+    for label, numbering in [
+        ("invalid metadata numbering plugin ID", ["Bad ID"]),
+        ("duplicate metadata numbering plugin IDs", ["metadata_anidb", "metadata_anidb"]),
+    ]:
+        bad_num = copy.deepcopy(valid_config)
+        bad_num["metadata"]["domain_precedence"]["anime"]["numbering"] = numbering
+        cases.append((label, "config.schema.json", bad_num))
+
+    delivery = valid_config["delivery_policies"]["direct_first_hw_fallback"]
+    for label, change in [
+        ("zero max_failover_attempts", {"max_failover_attempts": 0}),
+        ("max_failover_attempts above maximum", {"max_failover_attempts": 21}),
+        ("resolution_deadline_ms below minimum", {"resolution_deadline_ms": 99}),
+        ("resolution_deadline_ms above maximum", {"resolution_deadline_ms": 120001}),
+    ]:
+        bad_deliv = {**valid_config, "delivery_policies": {"direct_first_hw_fallback": {**delivery, **change}}}
+        cases.append((label, "config.schema.json", bad_deliv))
+
     for label, change in [
         ("unknown archive stream type", {"record_type": "login_sessions"}),
         ("checksum is not SHA-256 hex", {"sha256": "1234"}),
@@ -246,14 +285,52 @@ def main() -> int:
         else:
             print(f"[example ok] {example_name} -> {schema_name}")
 
-    optional_keys = {"client_variants", "profile_policy_overrides", "prewarm_threshold_percent"}
-    legacy = {key: value for key, value in valid_config.items() if key not in optional_keys}
+    optional_keys = {
+        "client_variants",
+        "media_relay",
+        "profile_policy_overrides",
+        "prewarm_threshold_percent",
+    }
+    legacy = copy.deepcopy(
+        {key: value for key, value in valid_config.items() if key not in optional_keys}
+    )
+    legacy["metadata"]["domain_precedence"]["anime"].pop("numbering", None)
+    for policy in legacy["delivery_policies"].values():
+        policy.pop("max_failover_attempts", None)
+        policy.pop("resolution_deadline_ms", None)
+        policy["prefer_direct_redirect"] = True
     config_validator = jsonschema.Draft202012Validator(
         loaded["config.schema.json"], registry=registry, format_checker=format_checker
     )
     legacy["ranking_profiles"] = {"anime_archival": {"cached_only": True}}
     config_validator.validate(legacy)
-    print("[example ok] config without optional playback overrides")
+    print("[example ok] v1.0 legacy config (deprecated prefer_direct_redirect, no v1.1 keys)")
+
+    minimal_relay = {
+        **legacy,
+        "media_relay": {
+            "public_base_url": "/media",
+            "control_endpoint": "unix:///run/suyori/relay-control.sock",
+            "ticket_signing_key_file": "file:///run/secrets/media-relay/ticket-signing-key",
+        },
+    }
+    config_validator.validate(minimal_relay)
+    print("[example ok] minimal media_relay with same-origin /media prefix and unix control socket")
+
+    assert (
+        loaded["config.schema.json"]["properties"]["delivery_policies"]["additionalProperties"][
+            "properties"
+        ]["prefer_direct_redirect"].get("deprecated")
+        is True
+    ), "prefer_direct_redirect must be marked deprecated in config.schema.json"
+    print("[schema ok] delivery_policies.*.prefer_direct_redirect marked deprecated")
+
+    for attempts, deadline in ((1, 100), (20, 120000)):
+        bounded = copy.deepcopy(legacy)
+        bounded["delivery_policies"]["direct_first_hw_fallback"]["max_failover_attempts"] = attempts
+        bounded["delivery_policies"]["direct_first_hw_fallback"]["resolution_deadline_ms"] = deadline
+        config_validator.validate(bounded)
+        print(f"[example ok] bounded failover attempts={attempts} deadline_ms={deadline}")
 
     for seconds in (0, 3600):
         profile = {"discovery_cache_ttl_seconds": seconds}

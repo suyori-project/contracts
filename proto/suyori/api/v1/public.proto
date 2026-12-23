@@ -144,6 +144,8 @@ message TrackerLinkSummary {
   repeated suyori.common.v1.MediaDomain domains = 4;
   bool declaratively_managed = 5;
   optional google.protobuf.Timestamp last_synced_at = 6;
+  // Human-readable plugin display name sourced from PluginManifest.name.
+  string plugin_display_name = 7;
 }
 
 message Profile {
@@ -296,6 +298,8 @@ message SyncConflict {
   string local_value = 6;
   string remote_value = 7;
   google.protobuf.Timestamp detected_at = 8;
+  // Human-readable plugin display name sourced from PluginManifest.name.
+  string plugin_display_name = 9;
 }
 
 message GetLibraryEntryRequest {

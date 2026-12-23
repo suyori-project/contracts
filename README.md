@@ -12,6 +12,7 @@ Dual-licensed under `MIT OR Apache-2.0` so third-party plugins and clients can a
 - `proto/suyori/plugin/v1/` — Base `PluginService` and service definitions for every plugin category.
 - `proto/suyori/api/v1/` — Public client API (`Auth`, `Profile`, `Library`, `Media`, `View`, `Playback`, `WatchTogether`, `DataPortability`).
 - `proto/suyori/ops/v1/` — Read-only operations and diagnostics API (`OpsService`).
+- `proto/suyori/relay/v1/` — Internal server-mediated media relay control-plane API (`RelayControlService`).
 - `schemas/v1/` — JSON Schemas for server configuration, catalogs, smart views, presentation shelves, export manifests, and canonical NDJSON export records.
 - `examples/v1/` — Validated YAML, JSON, and NDJSON reference examples.
 

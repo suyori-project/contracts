@@ -44,6 +44,8 @@ message RecommendationCapabilities {
   repeated suyori.common.v1.MediaDomain supported_domains = 1;
   bool supports_seed_media = 2;
   bool supports_profile_history = 3;
+  // External ID namespaces accepted in RecommendationSeed.external_id, ordered by preference.
+  repeated string supported_seed_id_providers = 4;
 }
 
 message RecommendationSeed {
