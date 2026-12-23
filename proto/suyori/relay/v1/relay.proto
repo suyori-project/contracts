@@ -1,0 +1,169 @@
+syntax = "proto3";
+
+package suyori.relay.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Distinguishes primary media streams from auxiliary playback assets so
+// media-relay enforces endpoint-level ticket isolation.
+enum RelayGrantKind {
+  RELAY_GRANT_KIND_UNSPECIFIED = 0;
+  // Primary or transform playback media stream (/media/streams/{ticket}).
+  RELAY_GRANT_KIND_STREAM = 1;
+  // Auxiliary playback asset such as subtitles, fonts, chapters, or trickplay (/media/assets/{ticket}).
+  RELAY_GRANT_KIND_ASSET = 2;
+}
+
+// Reason a media-relay instance is requesting upstream grant renewal.
+enum RelayRenewalReason {
+  RELAY_RENEWAL_REASON_UNSPECIFIED = 0;
+  // Cached grant reached or approached its expires_at deadline.
+  RELAY_RENEWAL_REASON_GRANT_EXPIRED = 1;
+  // Upstream origin rejected the cached URL or headers (e.g. HTTP 401, 403, or 410).
+  RELAY_RENEWAL_REASON_UPSTREAM_REJECTED = 2;
+}
+
+// Event categories emitted over the cross-replica revocation stream.
+enum RevocationEventKind {
+  REVOCATION_EVENT_KIND_UNSPECIFIED = 0;
+  // Evict and abort all cached grants and active transfers for session_id.
+  REVOCATION_EVENT_KIND_SESSION_REVOKED = 1;
+  // Evict and abort the specific cached grant and active transfers for grant_id.
+  REVOCATION_EVENT_KIND_GRANT_REVOKED = 2;
+  // Replica fell behind the replay window or must flush its entire grant cache.
+  REVOCATION_EVENT_KIND_FULL_CLEAR = 3;
+  // Liveness heartbeat confirming the revocation stream is current.
+  REVOCATION_EVENT_KIND_HEARTBEAT = 4;
+}
+
+// Generic destination and redirect safeguards enforced by media-relay.
+// Contains no provider names or hardcoded CDN allowlists.
+message RelayDestinationPolicy {
+  // Allow connecting to private, loopback, or link-local IP addresses
+  // (e.g. internal storage or transform worker upstreams). Defaults to false.
+  bool allow_private_networks = 1;
+  // Maximum HTTP 3xx redirects to follow for this upstream. Zero disables redirects.
+  uint32 max_redirects = 2;
+  // Permit following redirects whose host differs from the initial upstream host.
+  bool allow_cross_host_redirects = 3;
+  // Require HTTPS for the upstream target and every redirect hop.
+  bool require_tls = 4;
+  // Upstream connect and response-header timeout in milliseconds. Zero uses the relay default.
+  uint32 upstream_timeout_ms = 5;
+}
+
+// Resource and concurrency bounds enforced by media-relay for a grant.
+message RelayGrantLimits {
+  // Maximum concurrent in-flight HTTP requests permitted for this grant/session.
+  // Zero uses the relay's configured default.
+  uint32 max_concurrent_streams = 1;
+  // Optional upper bound on total response bytes served for a single HTTP request.
+  optional uint64 max_response_bytes = 2;
+  // Optional maximum bandwidth per active stream in bytes per second.
+  optional uint64 max_bytes_per_second = 3;
+}
+
+// Authorized upstream transport grant cached by media-relay until expires_at
+// or active revocation. Never expose any field of this message to clients.
+message RelayGrant {
+  // Stable opaque grant identifier used for LRU caching, renewal, and revocation.
+  string grant_id = 1;
+  // Owning playback or transform session identifier used to revoke all grants
+  // belonging to a stopped, failed-over, or expired session together.
+  string session_id = 2;
+  // Endpoint scope enforcing separation between /media/streams and /media/assets.
+  RelayGrantKind kind = 3;
+  // Monotonically increasing revision incremented on every successful renewal.
+  uint64 revision = 4;
+  // Upstream origin URL fetched exclusively by media-relay. Never return to clients.
+  string upstream_url = 5;
+  // Upstream request headers attached only on the initial upstream origin hop.
+  // Never forward to cross-host redirects or expose to clients.
+  map<string, string> upstream_headers = 6;
+  // Optional Content-Type fallback when upstream omits or sends a generic MIME type.
+  optional string content_type = 7;
+  // Optional expected total content length in bytes when known by Core.
+  optional uint64 content_length = 8;
+  // Whether upstream supports HTTP byte-range requests.
+  bool supports_byte_range = 9;
+  // Hard expiry instant after which media-relay must not serve from cache
+  // without a successful RenewRelayGrant.
+  google.protobuf.Timestamp expires_at = 10;
+  // Whether media-relay may invoke RenewRelayGrant on expiry or upstream 401/403/410.
+  bool renewable = 11;
+  // Per-grant concurrency and byte/bandwidth bounds.
+  RelayGrantLimits limits = 12;
+  // Generic SSRF, TLS, timeout, and redirect safeguards for upstream fetches.
+  RelayDestinationPolicy destination_policy = 13;
+}
+
+message ResolveRelayGrantRequest {
+  // Opaque signed ticket extracted from the /media/ request path.
+  string ticket = 1;
+  // Expected grant kind for the requested endpoint. When specified, Core rejects
+  // tickets whose kind does not match.
+  RelayGrantKind expected_kind = 2;
+  // Optional relay instance identifier for diagnostics and telemetry.
+  string relay_instance_id = 3;
+}
+
+message ResolveRelayGrantResponse {
+  RelayGrant grant = 1;
+}
+
+message RenewRelayGrantRequest {
+  // Opaque signed ticket originally presented by the client.
+  string ticket = 1;
+  // Grant ID currently cached by media-relay.
+  string grant_id = 2;
+  // Cached grant revision to avoid redundant upstream re-resolution under concurrency.
+  uint64 current_revision = 3;
+  // Why media-relay is requesting renewal.
+  RelayRenewalReason reason = 4;
+  // Optional upstream HTTP status code that triggered renewal (e.g. 401, 403, 410).
+  optional uint32 upstream_status_code = 5;
+  // Optional relay instance identifier for diagnostics and telemetry.
+  string relay_instance_id = 6;
+}
+
+message RenewRelayGrantResponse {
+  RelayGrant grant = 1;
+}
+
+message WatchRevocationsRequest {
+  // Relay instance identifier for connection diagnostics and metrics.
+  string relay_instance_id = 1;
+  // Last revocation sequence number processed by this relay replica.
+  // Zero requests events starting from the current stream head.
+  uint64 after_sequence = 2;
+}
+
+message RevocationEvent {
+  // Monotonically increasing sequence number for reconnect resume.
+  uint64 sequence = 1;
+  // Event category.
+  RevocationEventKind kind = 2;
+  // Playback or transform session identifier (set for SESSION_REVOKED; optional for GRANT_REVOKED).
+  string session_id = 3;
+  // Specific grant identifier (set for GRANT_REVOKED).
+  string grant_id = 4;
+  // Optional non-sensitive diagnostic reason (e.g. "session_stopped", "failover", "expired").
+  string reason = 5;
+  // UTC instant when Core emitted this event.
+  google.protobuf.Timestamp emitted_at = 6;
+}
+
+message WatchRevocationsResponse {
+  RevocationEvent event = 1;
+}
+
+// Authenticated internal control-plane service implemented by Core and consumed
+// exclusively by stateless media-relay instances over ConnectRPC.
+service RelayControlService {
+  // Resolve a signed opaque /media/ ticket into a cacheable upstream grant.
+  rpc ResolveRelayGrant(ResolveRelayGrantRequest) returns (ResolveRelayGrantResponse);
+  // Transparently refresh an expired or upstream-rejected grant without dropping playback.
+  rpc RenewRelayGrant(RenewRelayGrantRequest) returns (RenewRelayGrantResponse);
+  // Stream active session/grant revocations and liveness heartbeats across relay replicas.
+  rpc WatchRevocations(WatchRevocationsRequest) returns (stream WatchRevocationsResponse);
+}

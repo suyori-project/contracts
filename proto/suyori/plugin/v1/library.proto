@@ -21,6 +21,11 @@ message LibraryCapabilities {
   bool supports_oauth_linking = 13;
   uint32 score_max = 14;
   float score_step = 15;
+  // Canonical external ID namespace natively emitted and preferred by this tracker.
+  string native_id_provider = 16;
+  // External ID namespaces accepted by this tracker, ordered by preference.
+  // Any provider-specific aliases are owned and normalized by the plugin.
+  repeated string supported_id_providers = 17;
 }
 
 message TrackerAuthContext {

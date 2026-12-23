@@ -13,6 +13,8 @@ message MetadataCapabilities {
   bool supports_artwork = 5;
   bool supports_search = 6;
   uint32 max_batch_size = 7;
+  // Canonical external ID namespace natively owned and preferred by this metadata provider.
+  string native_id_provider = 8;
 }
 
 message MediaRelation {

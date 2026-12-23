@@ -14,6 +14,9 @@ message SubtitleCapabilities {
   bool supports_release_title_search = 4;
   bool supports_hearing_impaired_filter = 5;
   bool supports_forced_filter = 6;
+  // Normalized file hash algorithm identifiers supported by this plugin
+  // (intersected with StorageCapabilities.hash_algorithms by Core).
+  repeated string supported_hash_algorithms = 7;
 }
 
 message GetSubtitleCapabilitiesRequest {}
@@ -41,11 +44,14 @@ message SearchSubtitlesRequest {
   suyori.common.v1.CanonicalRef media = 1;
   optional suyori.common.v1.EpisodeRef episode = 2;
   repeated string languages = 3;
-  // OpenSubtitles moviehash for the selected file. Empty if unknown.
+  // Legacy single file hash retained for v1.0 compatibility. Prefer file_hashes.
   string file_hash = 4;
   string release_title = 5;
   // Optional base filename for matching. Never include a directory or URL.
   optional string file_name = 6;
+  // File digests keyed by normalized hash algorithm name matching
+  // SubtitleCapabilities.supported_hash_algorithms.
+  map<string, string> file_hashes = 7;
 }
 
 message SearchSubtitlesResponse {

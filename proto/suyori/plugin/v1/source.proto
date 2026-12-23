@@ -17,7 +17,8 @@ enum AvailabilityState {
 message SourceCapabilities {
   repeated ReleaseProtocol supported_protocols = 1;
   bool supports_instant_cache_check = 2;
-  bool supports_direct_redirect = 3;
+  // Deprecated: Core mediates all client delivery through /media/ relay.
+  bool supports_direct_redirect = 3 [deprecated = true];
   bool supports_byte_range_stream = 4;
   bool supports_uncached_acquisition = 5;
   bool supports_prewarm = 6;
@@ -91,7 +92,8 @@ message ResolveStreamRequest {
   ReleaseCandidate candidate = 1;
   optional suyori.common.v1.EpisodeRef episode = 2;
   bool allow_uncached = 3;
-  bool prefer_direct_redirect = 4;
+  // Deprecated: Core mediates all client delivery through /media/ relay.
+  bool prefer_direct_redirect = 4 [deprecated = true];
   bytes raw_payload = 5;
   // Opaque idempotency key for one asynchronous operation. Requires
   // allow_uncached and both acquisition capabilities. Omit for synchronous
