@@ -1,8 +1,8 @@
 # Suyori Contracts
 
-> **Pre-release (`0.x`, unfrozen)** — The `v1` Protobuf packages and JSON Schemas can evolve until `v1.0.0`. The [Suyori Roadmap](https://github.com/orgs/suyori-project/projects/1) tracks implementation and verification.
-
 Versioned Protobuf/ConnectRPC service definitions and Draft 2020-12 JSON Schemas for Suyori servers, clients, operators, and plugins.
+
+The `v1` Protobuf packages (`suyori.*.v1`) and `suyori.io/v1` JSON Schemas are frozen at `v1.0.0`. All changes within `v1` are strictly backward-compatible and validated in CI with Buf `FILE`-level breaking-change checks against `main` and `v1.0.0`.
 
 Dual-licensed under `MIT OR Apache-2.0` so third-party plugins and clients can adopt these contracts under any license.
 
@@ -12,8 +12,8 @@ Dual-licensed under `MIT OR Apache-2.0` so third-party plugins and clients can a
 - `proto/suyori/plugin/v1/` — Base `PluginService` and service definitions for every plugin category.
 - `proto/suyori/api/v1/` — Public client API (`Auth`, `Profile`, `Library`, `Media`, `View`, `Playback`, `WatchTogether`, `DataPortability`).
 - `proto/suyori/ops/v1/` — Read-only operations and diagnostics API (`OpsService`).
-- `schemas/v1/` — JSON Schemas for server configuration, catalogs, smart views, presentation shelves, and export archives.
-- `examples/v1/` — Validated YAML and JSON reference examples.
+- `schemas/v1/` — JSON Schemas for server configuration, catalogs, smart views, presentation shelves, export manifests, and canonical NDJSON export records.
+- `examples/v1/` — Validated YAML, JSON, and NDJSON reference examples.
 
 ## Validation
 
