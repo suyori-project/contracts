@@ -47,6 +47,8 @@ message RemoteLibraryEntry {
   bool clear_score = 14;
   bool clear_notes = 15;
   bool clear_custom_lists = 16;
+  bool clear_started_at = 17;
+  bool clear_completed_at = 18;
 }
 
 message GetLibraryCapabilitiesRequest {}

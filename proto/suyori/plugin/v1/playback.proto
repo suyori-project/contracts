@@ -7,6 +7,21 @@ import "suyori/common/v1/types.proto";
 import "suyori/plugin/v1/source.proto";
 
 // Subtitles plugin contract.
+message SubtitleCapabilities {
+  repeated suyori.common.v1.MediaDomain supported_domains = 1;
+  repeated string supported_formats = 2;
+  bool supports_file_hash_search = 3;
+  bool supports_release_title_search = 4;
+  bool supports_hearing_impaired_filter = 5;
+  bool supports_forced_filter = 6;
+}
+
+message GetSubtitleCapabilitiesRequest {}
+
+message GetSubtitleCapabilitiesResponse {
+  SubtitleCapabilities capabilities = 1;
+}
+
 message SubtitleTrack {
   string track_id = 1;
   string language = 2;
@@ -48,11 +63,26 @@ message FetchSubtitleResponse {
 }
 
 service SubtitlesPluginService {
+  rpc GetSubtitleCapabilities(GetSubtitleCapabilitiesRequest) returns (GetSubtitleCapabilitiesResponse);
   rpc SearchSubtitles(SearchSubtitlesRequest) returns (SearchSubtitlesResponse);
   rpc FetchSubtitle(FetchSubtitleRequest) returns (FetchSubtitleResponse);
 }
 
 // Playback enrichment (intro/outro skip segments, chapters, trickplay).
+message EnrichmentCapabilities {
+  repeated suyori.common.v1.MediaDomain supported_domains = 1;
+  repeated MediaSegmentKind supported_segment_kinds = 2;
+  bool supports_segments = 3;
+  bool supports_chapters = 4;
+  bool supports_trickplay = 5;
+}
+
+message GetEnrichmentCapabilitiesRequest {}
+
+message GetEnrichmentCapabilitiesResponse {
+  EnrichmentCapabilities capabilities = 1;
+}
+
 enum MediaSegmentKind {
   MEDIA_SEGMENT_KIND_UNSPECIFIED = 0;
   MEDIA_SEGMENT_KIND_INTRO = 1;
@@ -119,6 +149,7 @@ message GetTrickplayResponse {
 }
 
 service PlaybackEnrichmentPluginService {
+  rpc GetEnrichmentCapabilities(GetEnrichmentCapabilitiesRequest) returns (GetEnrichmentCapabilitiesResponse);
   rpc GetPlaybackSegments(GetPlaybackSegmentsRequest) returns (GetPlaybackSegmentsResponse);
   rpc GetChapters(GetChaptersRequest) returns (GetChaptersResponse);
   rpc GetTrickplay(GetTrickplayRequest) returns (GetTrickplayResponse);

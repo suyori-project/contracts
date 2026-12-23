@@ -260,6 +260,15 @@ service ProfileService {
 // ---------------------------------------------------------------------------
 // LibraryService & MediaService
 // ---------------------------------------------------------------------------
+// Saved playback resume position for a title or a specific episode.
+message PlaybackResumeState {
+  // Present for episode-level progress; absent for movie or title-level progress.
+  optional string canonical_episode_id = 1;
+  double position_seconds = 2;
+  double duration_seconds = 3;
+  google.protobuf.Timestamp updated_at = 4;
+}
+
 message LibraryEntry {
   string profile_id = 1;
   suyori.common.v1.CanonicalRef media = 2;
@@ -274,6 +283,8 @@ message LibraryEntry {
   string notes = 11;
   bool is_private = 12;
   repeated string custom_lists = 13;
+  // Most recent saved playback position for this title (episode or movie), if any.
+  optional PlaybackResumeState resume = 14;
 }
 
 message SyncConflict {
@@ -458,6 +469,9 @@ message GetMediaResponse {
   // Absent if not requested or unsupported. A supported, empty inventory
   // means there are no eligible files for this client.
   optional MediaFileInventory file_inventory = 4;
+  // Saved playback positions for episodes (and/or title-level progress) owned
+  // by the requesting profile.
+  repeated PlaybackResumeState episode_progress = 5;
 }
 
 message SearchMediaRequest {

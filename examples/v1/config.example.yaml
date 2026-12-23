@@ -161,6 +161,7 @@ delivery_policies:
     preserve_hdr_metadata: true
     preferred_hw_accel: [vaapi, qsv, nvenc]
     max_concurrent_transforms: 2
+    max_video_bitrate_kbps: 20000
   direct_first_audio_fallback:
     prefer_direct_redirect: true
     allow_lossless_remux: true
